@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- First-run page of the Android app: ask for the address of the user's own PaperScroll server, test it,
+     then hand it to the native shell (paperscroll://set?url=…), which remembers it and loads the interface from it. -->
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PaperScroll · 连接你的电脑</title>
+<style>
+  :root { --paper:#F3EEE4; --ink:#1C1A16; --muted:#857D70; --red:#C23B22; --rule:#D3C9B7; --ok:#2F6B3A; }
+  @media (prefers-color-scheme: dark) { :root { --paper:#15130F; --ink:#EFE8DA; --muted:#8E8677; --red:#E2573C; --rule:#36302A; --ok:#7FBF8A; } }
+  html,body { margin:0; min-height:100%; background:var(--paper); color:var(--ink); font-family:Georgia,"Noto Serif CJK SC",serif; }
+  main { box-sizing:border-box; padding:calc(56px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; gap:14px; max-width:520px; margin:0 auto; }
+  .k { font:500 11px/1 monospace; letter-spacing:.14em; color:var(--red); }
+  h1 { margin:0; font-size:36px; line-height:1.05; border-bottom:1.5px solid var(--ink); padding-bottom:14px; }
+  h1 i { color:var(--red); font-weight:400; }
+  p, li, label { font-family:sans-serif; font-size:15px; line-height:1.65; margin:0; }
+  ol { margin:0; padding-left:20px; } li + li { margin-top:4px; }
+  code { font:13px monospace; background:rgba(127,127,127,.14); padding:1px 5px; border-radius:2px; }
+  .muted { color:var(--muted); font-size:13px; }
+  input { font:16px monospace; padding:12px; border:1px solid var(--rule); background:transparent; color:var(--ink); border-radius:3px; }
+  button { font:700 16px sans-serif; min-height:50px; border:0; border-radius:3px; background:var(--red); color:#fff; }
+  button:disabled { opacity:.5; }
+  #msg { font-family:sans-serif; font-size:14px; min-height:1.4em; }
+  #msg.ok { color:var(--ok); } #msg.err { color:var(--red); }
+</style></head>
+<body><main>
+  <div class="k">PAPERSCROLL · SETUP</div>
+  <h1>连接你的<i>电脑</i></h1>
+  <p>PaperScroll 的论文库和推荐都运行在你自己的电脑上，这个 App 只负责显示。先在电脑上装好服务端（见 GitHub 上的教程），再填它的地址：</p>
+  <label for="addr" class="muted">电脑地址（打开电脑上的 PaperScroll → 设置 →「手机连接」可以看到）</label>
+  <input id="addr" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="例如 100.101.102.103:8766" value="__PAPERSCROLL_DEFAULT__">
+  <button id="go">连接</button>
+  <div id="msg" role="status"></div>
+  <p class="muted">连不上时检查：</p>
+  <ol class="muted">
+    <li>手机和电脑都打开了 Tailscale 并登录同一个账号（或者在同一个 Wi-Fi，且服务端允许局域网访问）</li>
+    <li>电脑开着机，PaperScroll 服务在运行</li>
+    <li>地址的端口对：经 <code>tailscale serve</code> 转发一般是 <code>8766</code>，直接访问是 <code>8765</code></li>
+  </ol>
+  <p class="muted">项目主页：github.com/yanggoumao2/paperscroll</p>
+</main>
+<script>
+  var addr = document.getElementById("addr"), msg = document.getElementById("msg"), go = document.getElementById("go");
+  if (addr.value.indexOf("__PAPERSCROLL") === 0) addr.value = "";
+  try { var last = localStorage.getItem("ps.last-server"); if (last && !addr.value) addr.value = last; } catch (e) {}
+
+  // "100.1.2.3" → try :8766 (tailscale serve) then :8765 (direct); full URLs are used as given
+  function candidates(v) {
+    v = (v || "").trim().replace(/\/+$/, "");
+    if (!v) return [];
+    var hasScheme = /^https?:\/\//i.test(v), base = hasScheme ? v : "http://" + v;
+    var hostPort = base.replace(/^https?:\/\//i, "");
+    if (/:\d+$/.test(hostPort) || hasScheme) return [base];
+    return [base + ":8766", base + ":8765", base];
+  }
+  function probe(url) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctl) ctl.abort(); }, 6000);
+    return fetch(url + "/api/status", ctl ? { signal: ctl.signal } : {})
+      .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (s) { if (typeof s.papers !== "number") throw new Error("不是 PaperScroll 服务"); return s; });
+  }
+  go.onclick = function () {
+    var list = candidates(addr.value);
+    if (!list.length) { msg.className = "err"; msg.textContent = "先填电脑地址"; return; }
+    go.disabled = true; msg.className = ""; msg.textContent = "正在连接…";
+    var i = 0, lastErr = "";
+    (function next() {
+      if (i >= list.length) { go.disabled = false; msg.className = "err"; msg.textContent = "连不上：" + lastErr; return; }
+      var u = list[i++];
+      probe(u).then(function (s) {
+        msg.className = "ok"; msg.textContent = "已连接 · 论文 " + s.papers + " 篇，正在打开…";
+        try { localStorage.setItem("ps.last-server", u); } catch (e) {}
+        setTimeout(function () { location.href = "paperscroll://set?url=" + encodeURIComponent(u); }, 400);
+      }).catch(function (e) { lastErr = (e && e.name === "AbortError") ? "超时" : (e && e.message) || "失败"; next(); });
+    })();
+  };
+  addr.addEventListener("keydown", function (e) { if (e.key === "Enter") go.onclick(); });
+</script>
+</body></html>

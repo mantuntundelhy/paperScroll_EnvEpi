@@ -118,7 +118,9 @@ devices that works across Wi-Fi, mobile data and NAT, with nothing exposed to th
    `tailscale ip -4` prints the computer's Tailscale IP (`100.x.y.z`). The settings survive reboots.
    Check with `tailscale serve status`; undo with `tailscale serve reset`.
 3. On the phone (Tailscale connected), open `http://100.x.y.z:8766` in the browser — you should see the feed.
-   Then [build the app](android.md) with that address, or use *Add to home screen* in the browser.
+   *Settings → 手机连接* on the computer lists the working addresses with a QR code.
+   Then install the [Android app](android.md) and enter that address, or on iPhone/iPad
+   [add it to the Home Screen](ios.md).
 
 **If the phone cannot connect**
 - Make sure Tailscale on the phone says *Connected*. Some Android skins (Huawei, Xiaomi, OPPO…) kill VPN apps in

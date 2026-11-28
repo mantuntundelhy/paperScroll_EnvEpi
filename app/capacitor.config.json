@@ -3,7 +3,6 @@
   "appName": "PaperScroll",
   "webDir": "www",
   "server": {
-    "url": "http://set-by-build-apk:8766",
     "androidScheme": "http",
     "cleartext": true,
     "errorPath": "offline.html"
@@ -16,5 +15,6 @@
     "CapacitorHttp": {
       "enabled": true
     }
-  }
+  },
+  "appendUserAgent": "PaperScrollShell/2"
 }

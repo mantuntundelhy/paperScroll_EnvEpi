@@ -4,6 +4,13 @@ PaperScroll is actively maintained; this file lists user-visible changes. Dates 
 
 ## Unreleased
 
+- One Android APK for everybody (0.2.0): nothing is built in; first launch shows a setup page that tests and
+  remembers the address of your own server (`ServerConfigPlugin`, `paperscroll://set|reset|retry`), Settings →
+  更换电脑 switches it, the offline page can change it too. Release signing via `PAPERSCROLL_KEYSTORE`.
+- Settings → 手机连接 (desktop browser): the addresses this computer can be reached at (Tailscale, LAN) with a QR code.
+- iPhone / iPad: Home Screen web app (apple-touch-icon, full-screen meta, safe areas), centred reading column on
+  tablets and desktop browsers, clipboard fallback over plain HTTP. New guide `docs/ios.md`.
+
 - On-demand translation through DeepL (free key is enough, set in Settings → 翻译): 译 on a card translates the
   title and the problem/method/result lines, 译 in close reading translates the abstract sentence by sentence
   (colours kept), and selecting any text offers to translate only the selection. Nothing is translated

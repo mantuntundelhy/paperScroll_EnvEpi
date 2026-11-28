@@ -1,21 +1,34 @@
 # Android app
 
-The Android app is a thin [Capacitor](https://capacitorjs.com) shell. It opens the interface served by
-**your** PaperScroll server, adds native touches (haptics, share sheet, file export, status-bar colours,
-back button, splash screen) and shows an offline page with a retry button when the server is unreachable.
-Because the interface is loaded from the server, later UI updates reach the phone without reinstalling.
+The Android app is a thin [Capacitor](https://capacitorjs.com) shell around the interface served by **your own**
+PaperScroll server. It adds native touches (haptics, share sheet, file export, status-bar colours, back button,
+splash screen) and an offline page. Because the interface is loaded from the server, later UI updates reach the
+phone without reinstalling.
 
-The server address is baked into the APK at build time, so everyone builds their own APK (about 5 minutes).
+**One APK works for everybody.** Nothing about your computer is built in: on first launch the app asks for the
+address of your server, tests it and remembers it.
 
-> Don't want to build anything? Open `http://<server-address>` in Chrome on the phone and choose
-> *Add to home screen*. You get the same interface without native haptics/sharing.
+## 1. Get the APK
 
-## 1. Find the address the phone will use
+- **Download** `PaperScroll-<version>.apk` from [GitHub Releases](https://github.com/yanggoumao2/paperscroll/releases/latest)
+  (release-signed, Android 6.0+), **or**
+- **build it yourself** (below), **or**
+- if your server has a copy, open `http://<server-address>/download/PaperScroll.apk` on the phone.
 
-Usually your computer's Tailscale address with the TCP serve from [server.md](server.md#reach-it-from-your-phone):
-`http://100.x.y.z:8766`. Open it in the phone's browser first and make sure the feed loads.
+Allow installing from this source when Android asks. To update later, install the new APK over the old one —
+your library lives on the computer and is kept. (APKs signed with different keys cannot replace each other: if
+you switch between a downloaded and a self-built APK, uninstall first.)
 
-## 2. Build
+## 2. Connect it to your computer
+
+1. Make the server reachable from the phone — usually Tailscale, see [server.md](server.md#reach-it-from-your-phone).
+2. On the computer, open PaperScroll → *Settings* → **手机连接 (phone connection)**. It lists the addresses this
+   computer can be reached at, e.g. `http://100.x.y.z:8766`, with a QR code.
+3. Open the app, type that address (`100.x.y.z` alone is enough — it tries the usual ports) and tap **连接**.
+
+To switch to another computer later: *Settings → 连接 → 更换电脑*, or *更换电脑地址* on the offline page.
+
+## 3. Build it yourself (optional)
 
 ### Windows (no Android Studio needed)
 
@@ -24,6 +37,8 @@ cd paperscroll\app
 # one-time: portable JDK 21 + Android SDK into ..\toolchain (~2 GB, git-ignored)
 powershell -ExecutionPolicy Bypass -File scripts\setup-android.ps1
 # build (needs Node.js 20+)
+powershell -ExecutionPolicy Bypass -File build-apk.ps1
+# optional: pre-fill your address on the setup page
 powershell -ExecutionPolicy Bypass -File build-apk.ps1 -Server http://100.x.y.z:8766
 ```
 
@@ -36,7 +51,7 @@ Gradle 8.11 does **not** run on JDK 22+; use JDK 21.
 cd paperscroll/app
 export JAVA_HOME=/path/to/jdk-21
 export ANDROID_HOME=$HOME/Android/Sdk        # needs platforms;android-35 and build-tools;35.0.0
-./build-apk.sh http://100.x.y.z:8766
+./build-apk.sh                               # or: ./build-apk.sh http://100.x.y.z:8766 to pre-fill
 ```
 
 The SDK packages can be installed with `sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"`
@@ -44,28 +59,28 @@ or through Android Studio.
 
 ### Output
 
-- `dist/PaperScroll.apk` — debug-signed, ~5 MB, Android 6.0+ (API 23).
-- A copy in `web/download/PaperScroll.apk`, so the phone can download it from
-  `http://<server-address>/download/PaperScroll.apk`.
+- `dist/PaperScroll.apk` — debug-signed unless you sign a release (below), ~5 MB, Android 6.0+ (API 23).
+- A copy in `web/download/PaperScroll.apk`, so phones can download it from your server.
 
-## 3. Install
+### Release signing
 
-1. On the phone (Tailscale connected), open `http://<server-address>/download/PaperScroll.apk`, or send the file
-   over USB / a messenger.
-2. Allow installing from this source when Android asks.
-3. Open PaperScroll and describe your research topic.
+Create a keystore once and **keep it** (every update must be signed with the same key):
 
-To update the app later, install the new APK over the old one; your library lives on the server and is kept.
+```bash
+keytool -genkeypair -keystore release.jks -alias paperscroll -keyalg RSA -keysize 4096 -validity 36500
+```
 
-## What the build does
+Then build with `PAPERSCROLL_KEYSTORE=/path/release.jks PAPERSCROLL_KEYSTORE_PASSWORD=…` set
+(`build-apk.ps1 -Release`, or `RELEASE=1 ./build-apk.sh`). Never commit the keystore or its password.
 
-1. Copies `web/` into `app/www` (the bundled copy only provides the offline page).
-2. `npx cap sync android` — copies web assets and the Capacitor config into the Android project.
-3. `scripts/set-server.mjs` — writes your server address into the generated
-   `android/app/src/main/assets/capacitor.config.json` (`server.url`) and the offline page.
-4. `gradlew assembleDebug`.
+## How it works
 
-The repository copy of `capacitor.config.json` holds a placeholder; your address never ends up in git.
+- `app/shell/` holds the only bundled pages: the setup page (`index.html`) and the offline page.
+- `ServerConfigPlugin` stores the address in the app's private preferences. Pages switch it with links:
+  `paperscroll://set?url=…`, `paperscroll://reset`, `paperscroll://retry`.
+- `MainActivity` reads the saved address before the Capacitor bridge starts and uses it as `server.url`, so the
+  interface and native plugins run on your server's origin.
+- The WebView's user agent ends in `PaperScrollShell/2`, which tells the interface it can offer *更换电脑*.
 
 ## Customising
 
@@ -74,11 +89,13 @@ The repository copy of `capacitor.config.json` holds a placeholder; your address
 | App name / package id | `app/capacitor.config.json` (`appName`, `appId`) and `app/android/app/build.gradle` (`applicationId`, `namespace`) |
 | Icon and splash | edit `app/icon/icon.html`, then `app/icon/render-icons.ps1` (headless Edge) and `python app/icon/make-res.py` |
 | Splash / window colours | `app/android/app/src/main/res/values/ps_colors.xml` (+ `values-night/`) |
-| Release signing | standard Gradle `signingConfigs`; see the [Android docs](https://developer.android.com/studio/publish/app-signing) |
+| Setup / offline pages | `app/shell/` |
 
 ## Notes
 
 - The app ignores the system font-size setting (WebView text zoom) because it breaks the one-card-per-screen
   layout; use *Settings → 阅读 → 字号* in the app instead.
-- Cleartext HTTP is enabled because traffic inside a tailnet is already encrypted by WireGuard. If you serve
-  PaperScroll over plain HTTP on an untrusted network, use HTTPS instead (e.g. `tailscale serve --https`).
+- Cleartext HTTP is allowed because traffic inside a tailnet is already encrypted by WireGuard. On an untrusted
+  network use HTTPS instead (e.g. `tailscale serve --https`).
+- Some Android skins (Huawei, Xiaomi, OPPO…) stop VPN apps in the background: allow Tailscale to run in the
+  background and exclude it from battery optimisation.

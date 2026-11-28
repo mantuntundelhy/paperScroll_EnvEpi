@@ -7,6 +7,8 @@
   const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
   const plug = (n) => (Cap && Cap.Plugins && Cap.Plugins[n]) || null;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // opened from the home screen (iPhone/iPad "Add to Home Screen", Android PWA install)
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
   // ---------------------------------------------------------------- storage helpers
   const ls = {
@@ -15,6 +17,8 @@
   };
   const DEFAULT_SERVER = "http://127.0.0.1:8765";   // only used by an APK that bundles the UI; normal builds load it from the server
   const bundled = location.hostname === "localhost";   // old APKs ship the UI inside; new ones load it from the PC
+  // the generic Android app (any user's server, saved on the phone) marks its WebView; it is switched with paperscroll:// links
+  const shell2 = /PaperScrollShell\/2/.test(navigator.userAgent);
   const server = () => (native && bundled ? ls.get("server", DEFAULT_SERVER) : "").replace(/\/$/, "");
   const abs = (p) => (p && p.startsWith("/") ? server() + p : p);
 
@@ -765,8 +769,21 @@
     try {
       if (plug("Share")) return await plug("Share").share({ title: c.title, text: c.title, url: c.arxiv_url, dialogTitle: "分享论文" });
       if (navigator.share) return await navigator.share({ title: c.title, url: c.arxiv_url });
-      await navigator.clipboard.writeText(`${c.title}\n${c.arxiv_url}`); toast("链接已复制");
+      copyText(`${c.title}\n${c.arxiv_url}`);
     } catch { /* user cancelled */ }
+  }
+  // clipboard API needs HTTPS; over plain http (Tailscale IP) fall back to the old selection-copy
+  function copyText(t) {
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(t).then(() => toast("链接已复制")).catch(() => legacyCopy(t)); return; }
+    legacyCopy(t);
+  }
+  function legacyCopy(t) {
+    const ta = document.createElement("textarea");
+    ta.value = t; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+    let ok = false; try { ok = document.execCommand("copy"); } catch { /* unsupported */ }
+    ta.parentNode.removeChild(ta);
+    toast(ok ? "链接已复制" : t, ok ? 1800 : 5000);
   }
 
   function openUrl(u) {
@@ -848,9 +865,14 @@
       renderStatus(s);
       api("/api/recsys").then(renderRecsys).catch(() => { $("#s-recsys").textContent = "—"; });
       api("/api/translate/info").then(renderTranslate).catch(() => { $("#s-tr-usage").textContent = "—"; });
+      if (!native && !standalone) api("/api/connect").then(renderConnect).catch(() => {});
     } catch { $("#s-status").textContent = "连不上电脑端"; }
     $("#s-server").value = server() || (native ? location.origin : DEFAULT_SERVER);
     $("#server-section").classList.toggle("hidden", !native);
+    if (shell2) {   // the address lives in the app; changing it goes back to the setup page
+      $("#s-server").readOnly = true;
+      $("#s-save-server").textContent = "更换电脑";
+    }
   }
   function renderStatus(s) {
     const j = s.job || {};
@@ -861,6 +883,27 @@
       最新 ${esc((s.newest || "—").slice(0, 10))} · 上次同步 ${esc(j.last_sync || "—")}<br>
       每天 ${esc(s.sync_times.join(" / "))} 自动更新 · 状态 ${st}
       ${s.has_openalex_key ? "" : "<br>未设 OpenAlex key：用共享免费额度，每天补约 2 万篇"}`;
+  }
+  // 手机连接: addresses of this computer that a phone can open, with a QR code (only shown in a desktop browser)
+  function renderConnect(c) {
+    const list = c.addresses || [];
+    $("#connect-section").classList.toggle("hidden", false);
+    if (!list.length) {
+      $("#c-list").innerHTML = `<p class="hint">没找到手机能访问的地址。推荐装 <a href="https://tailscale.com/download" target="_blank" rel="noopener">Tailscale</a>（电脑和手机登录同一账号），然后在电脑上运行：<br><code>tailscale serve --bg --tcp=8766 tcp://127.0.0.1:${c.port}</code><br>或者把 data/config.json 的 host 改成 0.0.0.0，让同一 Wi-Fi 下的手机访问（局域网里任何人都能打开）。</p>`;
+      $("#c-qr").innerHTML = ""; return;
+    }
+    $("#c-list").innerHTML = list.map((a, i) => `<button class="addr ${i === 0 ? "on" : ""}" data-i="${i}"><code>${esc(a.url)}</code><span>${esc(a.how)}</span>${a.todo ? `<span class="todo">在电脑上运行：<code>${esc(a.todo)}</code></span>` : ""}</button>`).join("");
+    const show = (i) => {
+      $$("#c-list .addr").forEach((b) => b.classList.toggle("on", +b.dataset.i === i));
+      if (!window.qrcode) { $("#c-qr").textContent = ""; return; }
+      const q = window.qrcode(0, "M"); q.addData(list[i].url + "/"); q.make();
+      $("#c-qr").innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+    };
+    $("#c-list").onclick = (e) => { const b = e.target.closest(".addr"); if (b) show(+b.dataset.i); };
+    show(0);
+    fetch("/download/PaperScroll.apk", { method: "HEAD" }).then((r) => {
+      if (r.ok) $("#c-apk").innerHTML = ` · 或<a href="/download/PaperScroll.apk">从这台电脑下载</a>`;
+    }).catch(() => {});
   }
   function renderTranslate(t) {
     $("#s-tr-lang").innerHTML = Object.entries(t.langs).map(([k, v]) => `<option value="${esc(k)}" ${k === t.lang ? "selected" : ""}>${esc(v)}</option>`).join("");
@@ -910,6 +953,7 @@
   $("#s-sync").addEventListener("click", async () => { const r = await api("/api/sync", { method: "POST" }); toast(r.started ? "已开始同步" : "已经在同步了"); setTimeout(loadSettings, 800); });
   $("#s-reset-seen").addEventListener("click", async () => { await api("/api/reset_seen", { method: "POST" }); toast("已重置"); refreshFeed(true); });
   $("#s-save-server").addEventListener("click", () => {
+    if (shell2) { location.href = "paperscroll://reset"; return; }
     const v = ($("#s-server").value.trim() || DEFAULT_SERVER).replace(/\/$/, "");
     ls.set("server", v);
     if (!bundled && v !== location.origin) { location.href = v + "/"; return; }   // the UI lives on the PC: go there

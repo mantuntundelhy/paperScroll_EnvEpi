@@ -3,6 +3,9 @@
   "short_name": "PaperScroll",
   "start_url": "/",
   "display": "standalone",
+  "orientation": "any",
+  "id": "/",
+  "scope": "/",
   "background_color": "#F3EEE4",
   "theme_color": "#F3EEE4",
   "icons": [

@@ -193,6 +193,13 @@ def translate_info():
             "has_key": bool(cfg.get("deepl_api_key")), "usage": tr.usage()}
 
 
+@app.get("/api/connect")
+def connect_info():
+    """Addresses a phone can use to reach this computer (Tailscale / LAN), for the 手机连接 section."""
+    from . import connect
+    return connect.addresses()
+
+
 @app.post("/api/reset_seen")
 def reset_seen():
     with db.writer() as w:

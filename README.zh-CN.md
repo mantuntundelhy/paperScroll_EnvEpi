@@ -13,6 +13,7 @@
   受 <a href="https://paperdance.org">PaperDance</a> 启发 · <a href="README.md">English</a> ·
   <a href="docs/server.md">服务端部署</a> ·
   <a href="docs/android.md">安卓 App</a> ·
+  <a href="docs/ios.md">iPhone / iPad</a> ·
   <a href="docs/how-it-works.md">原理</a> ·
   <a href="docs/faq.md">常见问题</a>
 </p>
@@ -75,7 +76,8 @@ arXiv 每天上新几百篇，光看标题就要花很久。PaperScroll 把它�
 **运行**
 - 一个轻量 Python 服务（FastAPI + SQLite），支持 Windows / Linux / macOS；约 5 万篇论文占用约 0.7 GB，
   空闲时几乎不占 CPU。
-- 安卓 App 只是一个外壳，界面从你的电脑加载，**界面更新不用重装 App**。
+- 安卓 App 只是一个外壳，界面从你的电脑加载，**界面更新不用重装 App**；一个 APK 所有人通用，第一次打开时填自己电脑的地址。
+- iPhone / iPad 用 Safari「添加到主屏幕」，全屏使用，不需要 App Store。
 - 任何浏览器（电脑或手机）打开服务器地址也能直接用。
 
 ## 快速开始
@@ -97,7 +99,9 @@ uv run python run.py         # 启动服务 http://127.0.0.1:8765
 接下来：
 1. **让它常驻后台** —— [Windows 计划任务 / Linux systemd / macOS launchd](docs/server.md#run-it-in-the-background)
 2. **让手机能访问** —— 用 `tailscale serve` [只暴露给自己的设备](docs/server.md#reach-it-from-your-phone)
-3. **安装 App** —— 用你的地址[编译 APK](docs/android.md)；或者直接在手机浏览器打开地址，选择「添加到主屏幕」
+3. **在手机上打开** —— 电脑上打开 *设置 → 手机连接*，能看到手机该用的地址和二维码
+   - **安卓**：从 [Releases](https://github.com/yanggoumao2/paperscroll/releases/latest) 下载安装 APK，第一次打开时填这个地址（[详细说明](docs/android.md)）
+   - **iPhone / iPad**：用相机扫二维码，在 Safari 里点「分享」→「添加到主屏幕」（[详细说明](docs/ios.md)）
 
 国内用户：arXiv 和 OpenAlex 通常可以直连；首次下载模型（Hugging Face）可能需要代理，
 启动前设置 `HTTPS_PROXY` 即可，或从别的机器拷贝 `data/models/`。
@@ -123,7 +127,8 @@ uv run python run.py         # 启动服务 http://127.0.0.1:8765
 - [ ] 英文界面
 - [ ] 没有 arXiv HTML 版的论文，从 PDF 中提取主图
 - [ ] 可选的本地大模型一句话总结
-- [ ] iOS 外壳；在 GitHub Releases 提供正式签名的 APK
+- [x] GitHub Releases 提供正式签名的 APK；iPhone / iPad 通过「添加到主屏幕」使用
+- [ ] 原生 iOS App（需要 Mac 和苹果开发者账号，欢迎贡献）
 - [ ] 更多来源（OpenReview、bioRxiv），关注作者 / 会议
 
 欢迎在 Issue 里提需求，也欢迎认领其中一项直接提交 Pull Request。

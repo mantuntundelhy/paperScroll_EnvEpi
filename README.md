@@ -13,6 +13,7 @@
   Inspired by <a href="https://paperdance.org">PaperDance</a> · <a href="README.zh-CN.md">中文说明</a> ·
   <a href="docs/server.md">Server setup</a> ·
   <a href="docs/android.md">Android app</a> ·
+  <a href="docs/ios.md">iPhone / iPad</a> ·
   <a href="docs/how-it-works.md">How it works</a> ·
   <a href="docs/faq.md">FAQ</a>
 </p>
@@ -34,7 +35,7 @@ https://github.com/user-attachments/assets/83b980bd-9705-48e1-a686-40216ee145d5
 
 PaperScroll is **inspired by [PaperDance](https://paperdance.org)** (纸上跳舞), which showed how pleasant it is to
 browse new papers as a swipeable feed. We built PaperScroll as an open-source, self-hosted take on that idea:
-it runs entirely on your own computer, comes with a native Android app, and adds a few things of its own
+it runs entirely on your own computer, comes with a native Android app and an iPhone/iPad home-screen app, and adds a few things of its own
 (problem / method / result at a glance, venue levels, local recommendations that learn from you).
 
 
@@ -79,7 +80,9 @@ over your private network (e.g. [Tailscale](https://tailscale.com)).
 **Running**
 - One small Python server (FastAPI + SQLite) on Windows, Linux or macOS; about 0.7 GB on disk for
   ~50k papers, near-zero CPU when idle.
-- Android app is a thin shell that loads the interface from your server, so UI updates need no reinstall.
+- Android app is a thin shell that loads the interface from your server, so UI updates need no reinstall; one
+  APK for everyone — it asks for your server's address on first launch.
+- iPhone and iPad: Safari → *Add to Home Screen* gives the same full-screen app, no App Store needed.
 - Also works in any browser (desktop or mobile) at the server's address.
 
 ## Architecture
@@ -122,8 +125,10 @@ first papers are indexed.
 Then:
 1. **Keep it running** — [Windows scheduled task, Linux systemd or macOS launchd](docs/server.md#run-it-in-the-background).
 2. **Reach it from the phone** — [expose it to your tailnet](docs/server.md#reach-it-from-your-phone) with `tailscale serve`.
-3. **Install the app** — [build the APK](docs/android.md) pointing at that address, or simply open the address
-   in your phone's browser and *Add to home screen*.
+3. **Open it on the phone** — *Settings → 手机连接* on the computer shows the address and a QR code.
+   - **Android**: install the APK from [Releases](https://github.com/yanggoumao2/paperscroll/releases/latest)
+     and enter that address on first launch ([details](docs/android.md)).
+   - **iPhone / iPad**: scan the QR code, then Safari → *Share* → *Add to Home Screen* ([details](docs/ios.md)).
 
 ## Configuration
 
@@ -148,7 +153,8 @@ Optional free API keys make enrichment faster:
 - [ ] English interface (i18n)
 - [ ] Fallback key figure from the PDF for papers without an arXiv HTML version
 - [ ] Optional on-device or local-LLM one-line summaries
-- [ ] iOS shell, release-signed APK in GitHub Releases
+- [x] Release-signed APK in GitHub Releases; iPhone/iPad as a Home Screen web app
+- [ ] Native iOS shell (needs a Mac and an Apple developer account — contributions welcome)
 - [ ] More sources (OpenReview, bioRxiv) and author/venue follow lists
 
 Suggestions are welcome — open an issue, or pick an item and send a pull request.

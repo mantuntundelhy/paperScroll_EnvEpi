@@ -1,6 +1,6 @@
 {
   "name": "paperscroll-app",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "build:windows": "powershell -ExecutionPolicy Bypass -File build-apk.ps1",
@@ -19,6 +19,6 @@
   "devDependencies": {
     "@capacitor/cli": "7.6.11"
   },
-  "description": "PaperScroll Android shell (Capacitor). Loads the UI from your PaperScroll server.",
+  "description": "PaperScroll Android shell (Capacitor). Asks for your PaperScroll server on first launch and loads the UI from it.",
   "license": "MIT"
 }

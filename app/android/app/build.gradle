@@ -7,8 +7,8 @@ android {
         applicationId "org.kunyu.paperscroll"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "0.2.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +16,22 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release signing only when a keystore is provided (build-apk -Release); otherwise Gradle's debug key.
+    // Keep the same keystore for every release, or phones cannot update in place.
+    def ksPath = System.getenv("PAPERSCROLL_KEYSTORE")
+    signingConfigs {
+        if (ksPath) {
+            release {
+                storeFile file(ksPath)
+                storePassword System.getenv("PAPERSCROLL_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("PAPERSCROLL_KEY_ALIAS") ?: "paperscroll"
+                keyPassword System.getenv("PAPERSCROLL_KEY_PASSWORD") ?: System.getenv("PAPERSCROLL_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (ksPath) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
