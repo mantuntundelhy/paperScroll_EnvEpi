@@ -30,3 +30,8 @@ The font files are subsets of the official releases; the full OFL text is at <ht
   interoperability. Paper content remains © its authors and is shown under the license chosen for each paper.
 - **OpenAlex** — CC0.
 - **Semantic Scholar** — used under the Semantic Scholar API License Agreement when a key is configured.
+
+## QR Code Generator for JavaScript (`web/vendor/qrcode.js`)
+
+qrcode-generator 1.4.4 by Kazuhiko Arase — MIT License, <https://github.com/kazuhikoarase/qrcode-generator>.
+"QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
