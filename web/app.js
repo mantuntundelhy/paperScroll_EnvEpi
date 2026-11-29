@@ -33,11 +33,18 @@
         signal: ctl.signal,
       });
       if (!r.ok) {
+        if (r.status === 401) showUnpaired();
         let d = ""; try { d = (await r.json()).detail || ""; } catch { /* not JSON */ }
         throw new Error(d || `HTTP ${r.status}`);
       }
       return opts.raw ? r : r.json();
     } finally { clearTimeout(t); }
+  }
+
+  // the computer's pairing was reset (or this is another computer): only re-pairing helps
+  function showUnpaired() {
+    if (showUnpaired.done) return; showUnpaired.done = true;
+    location.replace("/locked.html");
   }
 
   function toast(msg, ms = 1800) {
@@ -871,7 +878,7 @@
     $("#server-section").classList.toggle("hidden", !native);
     if (shell2) {   // the address lives in the app; changing it goes back to the setup page
       $("#s-server").readOnly = true;
-      $("#s-save-server").textContent = "更换电脑";
+      $("#s-save-server").textContent = "重新配对 / 换一台电脑";
     }
   }
   function renderStatus(s) {
@@ -884,27 +891,32 @@
       每天 ${esc(s.sync_times.join(" / "))} 自动更新 · 状态 ${st}
       ${s.has_openalex_key ? "" : "<br>未设 OpenAlex key：用共享免费额度，每天补约 2 万篇"}`;
   }
-  // 手机连接: addresses of this computer that a phone can open, with a QR code (only shown in a desktop browser)
+  // 手机连接: a QR code that pairs a phone with this computer (only shown in a desktop browser)
   function renderConnect(c) {
     const list = c.addresses || [];
     $("#connect-section").classList.toggle("hidden", false);
-    if (!list.length) {
-      $("#c-list").innerHTML = `<p class="hint">没找到手机能访问的地址。推荐装 <a href="https://tailscale.com/download" target="_blank" rel="noopener">Tailscale</a>（电脑和手机登录同一账号），然后在电脑上运行：<br><code>tailscale serve --bg --tcp=8766 tcp://127.0.0.1:${c.port}</code><br>或者把 data/config.json 的 host 改成 0.0.0.0，让同一 Wi-Fi 下的手机访问（局域网里任何人都能打开）。</p>`;
-      $("#c-qr").innerHTML = ""; return;
+    const code = (c.pair && c.pair.code) || "";
+    $("#c-code").textContent = code ? code.slice(0, 3) + " " + code.slice(3) : "—";
+    if (!c.pair_url) {
+      $("#c-qr").innerHTML = "";
+      $("#c-list").innerHTML = `<p class="hint">手机还连不到这台电脑。最简单的办法：让手机和电脑连同一个 Wi-Fi。不在同一个 Wi-Fi 时用 <a href="https://tailscale.com/download" target="_blank" rel="noopener">Tailscale</a>：电脑和手机都装上并登录同一个账号${c.tailscale_on ? "" : "（这台电脑上的 Tailscale 还没登录）"}，然后在电脑上运行<br><code>tailscale serve --bg --tcp=8766 tcp://127.0.0.1:${c.port}</code></p>`;
+      return;
     }
-    $("#c-list").innerHTML = list.map((a, i) => `<button class="addr ${i === 0 ? "on" : ""}" data-i="${i}"><code>${esc(a.url)}</code><span>${esc(a.how)}</span>${a.todo ? `<span class="todo">在电脑上运行：<code>${esc(a.todo)}</code></span>` : ""}</button>`).join("");
-    const show = (i) => {
-      $$("#c-list .addr").forEach((b) => b.classList.toggle("on", +b.dataset.i === i));
-      if (!window.qrcode) { $("#c-qr").textContent = ""; return; }
-      const q = window.qrcode(0, "M"); q.addData(list[i].url + "/"); q.make();
-      $("#c-qr").innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
-    };
-    $("#c-list").onclick = (e) => { const b = e.target.closest(".addr"); if (b) show(+b.dataset.i); };
-    show(0);
+    if (window.qrcode) {
+      const q = window.qrcode(0, "M"); q.addData(c.pair_url); q.make();
+      $("#c-qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    }
+    $("#c-list").innerHTML = list.map((a) => `<div class="addr"><code>${esc(a.url)}</code><span>${esc(a.how)}</span>${a.todo ? `<span class="todo">在电脑上运行：<code>${esc(a.todo)}</code></span>` : ""}</div>`).join("") +
+      (c.tailscale_on ? "" : `<p class="hint">只在同一个 Wi-Fi 下能用。想在外面也能刷：电脑和手机都装 <a href="https://tailscale.com/download" target="_blank" rel="noopener">Tailscale</a> 并登录同一个账号，再回来重新扫码。</p>`);
     fetch("/download/PaperScroll.apk", { method: "HEAD" }).then((r) => {
       if (r.ok) $("#c-apk").innerHTML = ` · 或<a href="/download/PaperScroll.apk">从这台电脑下载</a>`;
     }).catch(() => {});
   }
+  $("#c-reset").addEventListener("click", async () => {
+    if (!confirm("取消所有手机和浏览器的配对？它们需要重新扫码。")) return;
+    try { await api("/api/connect/reset", { method: "POST" }); toast("已重置，请重新扫码"); renderConnect(await api("/api/connect")); }
+    catch (e) { toast("重置失败：" + e.message); }
+  });
   function renderTranslate(t) {
     $("#s-tr-lang").innerHTML = Object.entries(t.langs).map(([k, v]) => `<option value="${esc(k)}" ${k === t.lang ? "selected" : ""}>${esc(v)}</option>`).join("");
     const u = t.usage;
@@ -1009,6 +1021,20 @@
     checkUpdate();
     flushPending();
     setInterval(flushPending, 60000);
+    const toConnect = () => { if (location.hash === "#connect") { showView("settings"); setTimeout(() => $("#connect-section").scrollIntoView(), 300); } };
+    toConnect(); addEventListener("hashchange", toConnect);
+    keepTokenForHomeScreen();
+  }
+  // iPhone/iPad: an app added to the Home Screen does not share Safari's cookies, so the address it is added
+  // with has to carry the token (the server turns ?t= back into a cookie and removes it from the address)
+  async function keepTokenForHomeScreen() {
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    if (!ios || standalone || native) return;
+    try {
+      const { token } = await api("/api/session");
+      const u = new URL(location.href); u.searchParams.set("t", token);
+      history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+    } catch { /* not paired or offline */ }
   }
   boot();
 })();

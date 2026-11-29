@@ -4,6 +4,22 @@ PaperScroll is actively maintained; this file lists user-visible changes. Dates 
 
 ## Unreleased
 
+- **Windows desktop app** (0.3.0, `desktop/`): one installer (`PaperScroll-Setup-<version>.exe`, per-user, no
+  Python or admin rights) that runs the server in the background with a tray icon, opens the interface in its own
+  window, starts at login, checks GitHub for new versions and keeps data in `%APPDATA%\PaperScroll`. Built with
+  PyInstaller + Inno Setup (`desktop/build-windows.ps1`). Guide `docs/desktop.md`.
+- **Pairing instead of open access**: every request needs an access token (`server/paperscroll/auth.py`). Devices
+  pair by scanning the QR code in Settings → 手机连接 (`/pair` page: opens the Android app, or pairs Safari and keeps
+  the token for Add to Home Screen) or with a 6-digit code (10 min, single use, 5 attempts). Settings can unpair all
+  devices. `run.py --url` prints the link for the computer itself. **Existing browsers and phones must pair once.**
+- The server now listens on the local network by default (new configs: `"host": "0.0.0.0"`), announces itself via
+  mDNS (`_paperscroll._tcp`, new dependency `zeroconf`), and the desktop app sets up `tailscale serve` on 8766 when
+  Tailscale is signed in (only if 8766 is not already forwarded elsewhere).
+- Android app 0.3.0: setup page scans the QR code (jsQR), lists computers on the same Wi-Fi and pairs with the
+  6-digit code, or takes an address; remembers all of the computer's addresses and uses the first that answers;
+  `paperscroll://pair` deep link from the browser.
+- Model download falls back to hf-mirror.com when huggingface.co is unreachable.
+
 - One Android APK for everybody (0.2.0): nothing is built in; first launch shows a setup page that tests and
   remembers the address of your own server (`ServerConfigPlugin`, `paperscroll://set|reset|retry`), Settings →
   更换电脑 switches it, the offline page can change it too. Release signing via `PAPERSCROLL_KEYSTORE`.

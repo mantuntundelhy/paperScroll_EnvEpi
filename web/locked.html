@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Served instead of the interface to a device that has not paired with this computer (see server auth.py). -->
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PaperScroll · 需要配对</title>
+<link rel="icon" href="/icon.svg">
+<style>
+  :root { --paper:#F3EEE4; --ink:#1C1A16; --muted:#857D70; --red:#C23B22; --rule:#D3C9B7; }
+  @media (prefers-color-scheme: dark) { :root { --paper:#15130F; --ink:#EFE8DA; --muted:#8E8677; --red:#E2573C; --rule:#36302A; } }
+  html,body { margin:0; min-height:100%; background:var(--paper); color:var(--ink); font-family:Georgia,"Noto Serif CJK SC",serif; }
+  main { box-sizing:border-box; padding:calc(64px + env(safe-area-inset-top)) 24px 32px; display:flex; flex-direction:column; gap:16px; max-width:520px; margin:0 auto; }
+  .k { font:500 11px/1 monospace; letter-spacing:.12em; color:var(--red); }
+  h1 { margin:0; font-size:34px; line-height:1.05; border-bottom:1.5px solid var(--ink); padding-bottom:14px; }
+  p, li { font-family:sans-serif; font-size:15px; line-height:1.65; margin:0; }
+  ol { margin:0; padding-left:20px; }
+  .muted { color:var(--muted); font-size:13px; }
+  a.btn { display:flex; align-items:center; justify-content:center; font:700 16px sans-serif; min-height:50px; border-radius:3px;
+    background:var(--red); color:#fff; text-decoration:none; }
+  .hidden { display:none !important; }
+</style></head>
+<body><main>
+  <div class="k">PAPERSCROLL · 需要配对</div>
+  <h1>先和电脑配对</h1>
+  <p>为了安全，只有和这台电脑配对过的设备才能打开 PaperScroll。</p>
+  <div id="app" class="hidden">
+    <p>这台电脑的配对已经重置过，或者这是另一台电脑。</p>
+    <p><a class="btn" href="paperscroll://reset">重新配对</a></p>
+  </div>
+  <ol id="web">
+    <li>在装了 PaperScroll 的电脑上打开 PaperScroll → <b>设置 → 手机连接</b></li>
+    <li>用手机相机扫那里的二维码</li>
+  </ol>
+  <p class="muted">就在这台电脑上？从开始菜单或右下角托盘图标打开 PaperScroll 即可。用源码运行的，打开服务启动时打印的地址（带 <code>?t=</code> 的那个）。</p>
+</main>
+<script>
+  if (/PaperScrollShell\//.test(navigator.userAgent)) document.getElementById("app").classList.remove("hidden");
+</script>
+</body></html>

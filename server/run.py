@@ -1,4 +1,4 @@
-"""Start the PaperScroll server: .venv\\Scripts\\python.exe run.py"""
+"""Start the PaperScroll server: .venv\\Scripts\\python.exe run.py   (--url: print the login address and exit)"""
 import logging
 import logging.handlers
 import os
@@ -24,5 +24,12 @@ import uvicorn  # noqa: E402
 from paperscroll.main import app  # noqa: E402
 
 if __name__ == "__main__":
+    from paperscroll import auth
     cfg = config.load()
+    url = f"http://127.0.0.1:{cfg['port']}/?t={auth.token()}"
+    if "--url" in sys.argv:   # print the address that opens the interface on this computer, then exit
+        print(url)
+        sys.exit(0)
+    logging.getLogger("paperscroll").info("open %s  (phones: Settings -> 手机连接)", url)
+    print("PaperScroll: open " + url)
     uvicorn.run(app, host=cfg["host"], port=int(cfg["port"]), log_level="warning")

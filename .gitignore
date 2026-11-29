@@ -12,6 +12,7 @@
 /app/www/
 /app/node_modules/
 /app/build.log
+/desktop/.venv/
 /app/icon/edge/
 /app/icon/*preview*.png
 /app/android/app/src/main/assets/public/

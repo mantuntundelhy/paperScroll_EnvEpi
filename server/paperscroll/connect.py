@@ -1,17 +1,23 @@
-"""Which addresses a phone can use to reach this server (shown with a QR code on the settings page).
+"""Which addresses a phone can use to reach this server, and the pairing link shown as a QR code.
 
-Nothing here is specific to one machine: Tailscale is asked for this computer's tailnet address and name, and the
-LAN address is only offered when the server listens on all interfaces (host 0.0.0.0 in data/config.json)."""
+Nothing here is specific to one machine: the LAN address is taken from the outgoing network interface, and
+Tailscale (if installed and signed in) is asked for this computer's tailnet address and name. The phone app is
+given all of them and uses whichever answers (LAN at home, Tailscale elsewhere)."""
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import socket
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
-from . import config
+from . import auth, config
+
+log = logging.getLogger("paperscroll.connect")
+SERVE_PORT = 8766   # tailscale serve forwards this tailnet port to the local server
 
 
 def _tailscale() -> str | None:
@@ -25,10 +31,10 @@ def _tailscale() -> str | None:
     return exe
 
 
-def _run(args: list[str]) -> str:
+def _run(args: list[str], timeout: float = 4) -> str:
     try:
         flags = 0x08000000 if sys.platform == "win32" else 0   # CREATE_NO_WINDOW: no console flash under pythonw
-        return subprocess.run(args, capture_output=True, text=True, timeout=4, creationflags=flags).stdout
+        return subprocess.run(args, capture_output=True, text=True, timeout=timeout, creationflags=flags).stdout
     except Exception:
         return ""
 
@@ -41,7 +47,7 @@ def _open(host: str, port: int) -> bool:
         return False
 
 
-def _lan_ip() -> str | None:
+def lan_ip() -> str | None:
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.connect(("192.0.2.1", 9))   # no packet is sent; this only picks the outgoing interface
@@ -53,31 +59,88 @@ def _lan_ip() -> str | None:
         s.close()
 
 
+def tailscale_info() -> dict:
+    """{'exe', 'ip', 'name'}; ip is None when Tailscale is missing, stopped or signed out."""
+    exe = _tailscale()
+    ip, name = None, None
+    if exe:
+        ip = (_run([exe, "ip", "-4"]).split() or [None])[0]
+        try:
+            st = json.loads(_run([exe, "status", "--json"]) or "{}")
+            name = (st.get("Self") or {}).get("DNSName", "").rstrip(".") or None
+        except ValueError:
+            pass
+    return {"exe": exe, "ip": ip, "name": name}
+
+
+def serve_target(exe: str | None = None) -> str | None:
+    """Where `tailscale serve` forwards tailnet port 8766 (e.g. '127.0.0.1:8765'), or None."""
+    exe = exe or _tailscale()
+    if not exe:
+        return None
+    try:
+        st = json.loads(_run([exe, "serve", "status", "--json"]) or "{}")
+        return ((st.get("TCP") or {}).get(str(SERVE_PORT)) or {}).get("TCPForward")
+    except ValueError:
+        return None
+
+
+def _serves_us(exe: str | None, port: int) -> bool:
+    t = serve_target(exe) or ""
+    return t.rsplit(":", 1)[-1] == str(port) and t.split(":")[0] in ("127.0.0.1", "localhost")
+
+
+def auto_tailscale() -> str:
+    """Desktop app: make the server reachable over Tailscale without the user typing a command."""
+    port = int(config.load().get("port", 8765))
+    ts = tailscale_info()
+    if not ts["ip"]:
+        return "no tailscale"
+    if _serves_us(ts["exe"], port):
+        return "already"
+    if serve_target(ts["exe"]):   # port 8766 is forwarded somewhere else: the user set that up, leave it
+        log.info("tailscale serve %s already forwards to %s; not changed", SERVE_PORT, serve_target(ts["exe"]))
+        return "taken"
+    out = _run([ts["exe"], "serve", "--bg", f"--tcp={SERVE_PORT}", f"tcp://127.0.0.1:{port}"], timeout=15)
+    ok = _serves_us(ts["exe"], port)
+    log.info("tailscale serve on %s: %s %s", SERVE_PORT, "ok" if ok else "failed", out.strip()[:200])
+    return "started" if ok else "failed"
+
+
+def computer_name() -> str:
+    return socket.gethostname() or "PaperScroll"
+
+
 def addresses() -> dict:
     cfg = config.load()
     port = int(cfg.get("port", 8765))
-    out: list[dict] = []
-    ts = _tailscale()
-    ts_ip, ts_name = None, None
-    if ts:
-        ts_ip = (_run([ts, "ip", "-4"]).split() or [None])[0]
-        try:
-            st = json.loads(_run([ts, "status", "--json"]) or "{}")
-            ts_name = (st.get("Self") or {}).get("DNSName", "").rstrip(".") or None
-        except ValueError:
-            pass
-    if ts_ip:
-        for p, how in ((8766, "Tailscale（tailscale serve 转发，推荐）"), (port, "Tailscale（直连端口）")):
-            if _open(ts_ip, p):
-                out.append({"url": f"http://{ts_ip}:{p}", "how": how})
-                break
-        else:
-            out.append({"url": f"http://{ts_ip}:8766", "how": "Tailscale：还没转发，见下方命令", "todo":
-                        f"tailscale serve --bg --tcp=8766 tcp://127.0.0.1:{port}"})
-        if ts_name and _open(ts_name, 443):
-            out.append({"url": f"https://{ts_name}", "how": "Tailscale HTTPS（iPhone 推荐，分享/复制可用）"})
-    if cfg.get("host") in ("0.0.0.0", "::"):
-        ip = _lan_ip()
+    on_lan = cfg.get("host") in ("0.0.0.0", "::")
+    shown: list[dict] = []     # listed on the settings page
+    targets: list[str] = []    # handed to the phone app, tried in this order
+    if on_lan:
+        ip = lan_ip()
         if ip:
-            out.append({"url": f"http://{ip}:{port}", "how": "同一 Wi-Fi（局域网）"})
-    return {"addresses": out, "tailscale": bool(ts), "host": cfg.get("host"), "port": port}
+            shown.append({"url": f"http://{ip}:{port}", "how": "同一 Wi-Fi（局域网）"})
+            targets.append(f"http://{ip}:{port}")
+    ts = tailscale_info()
+    if ts["ip"]:
+        if _serves_us(ts["exe"], port):
+            shown.append({"url": f"http://{ts['ip']}:{SERVE_PORT}", "how": "Tailscale（不在同一 Wi-Fi 时用）"})
+            targets.append(f"http://{ts['ip']}:{SERVE_PORT}")
+        elif not on_lan and not serve_target(ts["exe"]):
+            shown.append({"url": f"http://{ts['ip']}:{SERVE_PORT}", "how": "Tailscale：还没转发，见下方命令",
+                          "todo": f"tailscale serve --bg --tcp={SERVE_PORT} tcp://127.0.0.1:{port}"})
+        if on_lan:
+            targets.append(f"http://{ts['ip']}:{port}")   # direct, if the firewall lets it through
+        if ts["name"] and _open(ts["name"], 443):
+            shown.append({"url": f"https://{ts['name']}", "how": "Tailscale HTTPS（iPhone 推荐）"})
+            targets.append(f"https://{ts['name']}")
+    targets = list(dict.fromkeys(targets))
+    name = computer_name()
+    pair_url = None
+    if targets:
+        pair_url = (f"{targets[0]}/pair?t={quote(auth.token())}&a={quote(','.join(targets), safe='')}"
+                    f"&n={quote(name)}")
+    return {"addresses": shown, "targets": targets, "pair_url": pair_url, "name": name,
+            "pair": auth.pair_code(), "tailscale": bool(ts["exe"]), "tailscale_on": bool(ts["ip"]),
+            "host": cfg.get("host"), "port": port}

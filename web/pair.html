@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- Target of the pairing QR code: /pair?t=<token>&a=<addresses>&n=<computer name>. Opened by any phone camera.
+     Android: hand everything to the PaperScroll app (or offer to install it). iPhone/iPad and computers: keep the
+     token as a cookie (/?t=…) and open the interface. -->
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PaperScroll · 配对</title>
+<link rel="icon" href="/icon.svg">
+<style>
+  :root { --paper:#F3EEE4; --ink:#1C1A16; --muted:#857D70; --red:#C23B22; --rule:#D3C9B7; }
+  @media (prefers-color-scheme: dark) { :root { --paper:#15130F; --ink:#EFE8DA; --muted:#8E8677; --red:#E2573C; --rule:#36302A; } }
+  html,body { margin:0; min-height:100%; background:var(--paper); color:var(--ink); font-family:Georgia,"Noto Serif CJK SC",serif; }
+  main { box-sizing:border-box; padding:calc(56px + env(safe-area-inset-top)) 24px 32px; display:flex; flex-direction:column; gap:14px; max-width:520px; margin:0 auto; }
+  .k { font:500 11px/1 monospace; letter-spacing:.12em; color:var(--red); }
+  h1 { margin:0; font-size:34px; line-height:1.05; border-bottom:1.5px solid var(--ink); padding-bottom:14px; }
+  h1 i { color:var(--red); font-weight:400; }
+  p, li { font-family:sans-serif; font-size:15px; line-height:1.65; margin:0; }
+  ol { margin:0; padding-left:20px; } li + li { margin-top:4px; }
+  .muted { color:var(--muted); font-size:13px; }
+  a.btn { display:flex; align-items:center; justify-content:center; font:700 16px sans-serif; min-height:50px; border-radius:3px;
+    background:var(--red); color:#fff; text-decoration:none; }
+  a.btn.ghost { background:transparent; color:var(--ink); border:1px solid var(--rule); }
+  .hidden { display:none !important; }
+</style></head>
+<body><main>
+  <div class="k">PAPERSCROLL · 配对</div>
+  <h1>连接到 <i id="name">你的电脑</i></h1>
+
+  <section id="android" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+    <p>已经装了 PaperScroll App：</p>
+    <a class="btn" id="open-app" href="#">用 App 打开</a>
+    <p>还没装：</p>
+    <a class="btn ghost" id="get-apk" href="https://github.com/yanggoumao2/paperscroll/releases/latest">下载安装 App</a>
+    <p class="muted">安装后回到这一页再点「用 App 打开」。也可以<a id="web-a" href="#">直接在浏览器里用</a>。</p>
+  </section>
+
+  <section id="ios" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+    <a class="btn" id="open-ios" href="#">开始使用</a>
+    <p>想像 App 一样从桌面打开：</p>
+    <ol><li>在 Safari 里打开后，点底部的「分享」按钮</li><li>选「添加到主屏幕」→「添加」</li><li>以后从桌面的 PaperScroll 图标打开</li></ol>
+    <p class="muted">要用 Safari 打开这一页；在微信等 App 里扫码的，先点右上角「在 Safari 中打开」。</p>
+  </section>
+
+  <section id="desktop" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+    <a class="btn" id="open-web" href="#">在这个浏览器里打开</a>
+  </section>
+
+  <p id="bad" class="hidden">这个配对链接不完整。请在电脑上打开 PaperScroll → 设置 → 手机连接，重新扫码。</p>
+</main>
+<script>
+  var q = new URLSearchParams(location.search), t = q.get("t") || "", a = q.get("a") || location.origin, n = q.get("n") || "";
+  var ua = navigator.userAgent;
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var android = /Android/i.test(ua);
+  function show(id) { document.getElementById(id).classList.remove("hidden"); }
+  if (n) document.getElementById("name").textContent = n;
+  var web = "/?t=" + encodeURIComponent(t);
+  if (!t) show("bad");
+  else if (android) {
+    var pairArgs = "t=" + encodeURIComponent(t) + "&a=" + encodeURIComponent(a) + "&n=" + encodeURIComponent(n);
+    var apk = location.origin + "/download/PaperScroll.apk";
+    document.getElementById("open-app").href = "intent://pair?" + pairArgs +
+      "#Intent;scheme=paperscroll;package=org.kunyu.paperscroll;S.browser_fallback_url=" + encodeURIComponent(apk) + ";end";
+    document.getElementById("web-a").href = web;
+    fetch("/download/PaperScroll.apk", { method: "HEAD" }).then(function (r) {
+      if (r.ok) document.getElementById("get-apk").href = apk;
+    }).catch(function () {});
+    show("android");
+  } else if (ios) {
+    document.getElementById("open-ios").href = web; show("ios");
+  } else {
+    document.getElementById("open-web").href = web; show("desktop");
+  }
+</script>
+</body></html>

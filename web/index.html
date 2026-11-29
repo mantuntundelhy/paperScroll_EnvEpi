@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#F3EEE4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#15130F" media="(prefers-color-scheme: dark)">
 <title>PaperScroll</title>
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <!-- iPhone / iPad: Safari → Share → Add to Home Screen opens full screen like an app -->
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -61,11 +61,12 @@
     <div class="settings">
       <section id="connect-section" class="hidden">
         <h2>手机连接</h2>
-        <label>在手机上打开下面的地址（手机和这台电脑要在同一个 Tailscale 账号下，或同一个 Wi-Fi）。</label>
-        <div id="c-list" class="connect-list">…</div>
+        <label>用手机相机扫这个二维码，就能和这台电脑配对。安卓会打开（或提示安装）PaperScroll App；iPhone/iPad 在 Safari 里打开后点「分享」→「添加到主屏幕」。</label>
         <div id="c-qr" class="qr"></div>
-        <p class="hint"><b>安卓</b>：安装 PaperScroll App（<a href="https://github.com/yanggoumao2/paperscroll/releases/latest" target="_blank" rel="noopener">GitHub 下载</a><span id="c-apk"></span>），第一次打开时填上面的地址。<br>
-        <b>iPhone / iPad</b>：用相机扫二维码，在 Safari 打开后点「分享」→「添加到主屏幕」，之后从桌面图标打开即可全屏使用。</p>
+        <div class="pair-code"><span>或者在 App 里输入配对码</span><b id="c-code">—</b><span class="muted">10 分钟内有效</span></div>
+        <div id="c-list" class="connect-list">…</div>
+        <p class="hint"><b>安卓 App</b>：<a href="https://github.com/yanggoumao2/paperscroll/releases/latest" target="_blank" rel="noopener">GitHub 下载</a><span id="c-apk"></span></p>
+        <button id="c-reset" class="btn ghost">取消所有设备的配对</button>
       </section>
       <section>
         <h2>我的课题</h2>

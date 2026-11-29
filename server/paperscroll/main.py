@@ -7,16 +7,18 @@ import io
 import json
 import logging
 import re
+import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from urllib.parse import urlencode
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, db, figures, jobs, rank
+from . import __version__, auth, config, db, figures, jobs, rank
 from .embed import INDEX
 
 log = logging.getLogger("paperscroll")
@@ -25,9 +27,19 @@ log = logging.getLogger("paperscroll")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init()
+    auth.token()   # created on first start
     jobs.start()
+    cfg = config.load()
+    if cfg.get("host") in ("0.0.0.0", "::"):
+        from . import discovery
+        threading.Thread(target=discovery.start, args=(int(cfg.get("port", 8765)),), daemon=True).start()
+    if cfg.get("auto_tailscale"):
+        from . import connect
+        threading.Thread(target=connect.auto_tailscale, daemon=True).start()
     yield
     jobs.stop()
+    from . import discovery
+    discovery.stop()
 
 
 app = FastAPI(title="PaperScroll", lifespan=lifespan)
@@ -49,6 +61,82 @@ async def no_stale_ui(request, call_next):
     if not path.startswith("/api/") and not path.startswith("/download/") and not path.startswith("/fonts/") and not path.startswith("/vendor/"):
         resp.headers["Cache-Control"] = "no-cache"
     return resp
+
+
+@app.middleware("http")
+async def access(request, call_next):
+    """Every request needs the pairing token (see auth.py), except pairing itself and a few public files."""
+    path = request.url.path
+    if not auth.enabled() or request.method == "OPTIONS" or auth.public(path):
+        return await call_next(request)
+    t = auth.from_request(request)
+    if not auth.valid(t):
+        if path.startswith("/api/"):
+            return JSONResponse({"detail": "这台设备还没有和电脑配对", "unpaired": True}, status_code=401)
+        return FileResponse(config.WEB / "locked.html", headers={"Cache-Control": "no-store"})
+    if request.query_params.get("t") and request.method == "GET" and not path.startswith("/api/"):
+        # opened from a pairing link: keep the token in a cookie and take it out of the address bar
+        q = [(k, v) for k, v in request.query_params.multi_items() if k != "t"]
+        resp = RedirectResponse(path + ("?" + urlencode(q) if q else ""), status_code=303)
+    else:
+        resp = await call_next(request)
+    if request.cookies.get(auth.COOKIE) != t:
+        resp.set_cookie(auth.COOKIE, t, max_age=10 * 365 * 86400, httponly=True, samesite="lax")
+    return resp
+
+
+# ------------------------------------------------------------------ pairing
+
+@app.get("/api/ping")
+def ping(request: Request):
+    """Public: lets the phone app check that an address is a PaperScroll server, and whether it is paired."""
+    from .connect import computer_name
+    return {"app": "paperscroll", "name": computer_name(), "version": __version__,
+            "paired": auth.valid(auth.from_request(request))}
+
+
+class PairIn(BaseModel):
+    code: str
+
+
+@app.post("/api/pair")
+def pair(p: PairIn):
+    """Trade the 6-digit code shown on the computer for the access token."""
+    if not auth.redeem(p.code):
+        raise HTTPException(403, "配对码不对或已过期：看电脑上「手机连接」里显示的最新配对码")
+    from . import connect
+    c = connect.addresses()
+    return {"token": auth.token(), "targets": c["targets"], "name": c["name"]}
+
+
+@app.get("/api/session")
+def session():
+    """For a paired browser: the token, so an iPhone can keep it in the address it adds to the Home Screen."""
+    return {"token": auth.token()}
+
+
+@app.post("/api/connect/reset")
+def connect_reset():
+    """Unpair every device. This browser gets the new token straight away."""
+    t = auth.reset_token()
+    resp = JSONResponse({"ok": True})
+    resp.set_cookie(auth.COOKIE, t, max_age=10 * 365 * 86400, httponly=True, samesite="lax")
+    return resp
+
+
+@app.get("/pair")
+def pair_page():
+    return FileResponse(config.WEB / "pair.html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/manifest.webmanifest")
+def manifest(request: Request):
+    """Home-screen apps on iPhone keep their own cookies, so a paired device's start address carries the token."""
+    m = json.loads((config.WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
+    t = auth.from_request(request)
+    if auth.valid(t):
+        m["start_url"] = "/?t=" + t
+    return JSONResponse(m, media_type="application/manifest+json", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/status")

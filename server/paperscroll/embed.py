@@ -19,11 +19,26 @@ def model():
     with _model_lock:
         if _model is None:
             import os
+            _pick_hf_endpoint()
             from fastembed import TextEmbedding
             # leave CPU headroom so the API stays responsive while a sync is embedding
             threads = max(1, (os.cpu_count() or 4) // 2)
             _model = TextEmbedding(config.EMBED_MODEL, cache_dir=str(config.MODEL_DIR), threads=threads)
         return _model
+
+
+def _pick_hf_endpoint() -> None:
+    """The model (~470 MB) is downloaded from Hugging Face on first use. Where huggingface.co is unreachable
+    (mainland China), use the public mirror instead. Must run before huggingface_hub is imported."""
+    import os
+    if os.environ.get("HF_ENDPOINT") or any(config.MODEL_DIR.glob("*multilingual-MiniLM*")):
+        return
+    import httpx
+    try:
+        httpx.head("https://huggingface.co", timeout=5)
+    except Exception:
+        os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
+        log.info("huggingface.co unreachable; downloading the model from hf-mirror.com")
 
 
 def _norm(v: np.ndarray) -> np.ndarray:

@@ -5,8 +5,8 @@ PaperScroll server. It adds native touches (haptics, share sheet, file export, s
 splash screen) and an offline page. Because the interface is loaded from the server, later UI updates reach the
 phone without reinstalling.
 
-**One APK works for everybody.** Nothing about your computer is built in: on first launch the app asks for the
-address of your server, tests it and remembers it.
+**One APK works for everybody.** Nothing about your computer is built in: on first launch the app pairs with your
+computer (QR code, or pick it on the same Wi-Fi and type a 6-digit code) and remembers it.
 
 ## 1. Get the APK
 
@@ -19,14 +19,18 @@ Allow installing from this source when Android asks. To update later, install th
 your library lives on the computer and is kept. (APKs signed with different keys cannot replace each other: if
 you switch between a downloaded and a self-built APK, uninstall first.)
 
-## 2. Connect it to your computer
+## 2. Pair it with your computer
 
-1. Make the server reachable from the phone — usually Tailscale, see [server.md](server.md#reach-it-from-your-phone).
-2. On the computer, open PaperScroll → *Settings* → **手机连接 (phone connection)**. It lists the addresses this
-   computer can be reached at, e.g. `http://100.x.y.z:8766`, with a QR code.
-3. Open the app, type that address (`100.x.y.z` alone is enough — it tries the usual ports) and tap **连接**.
+On the computer: PaperScroll tray icon → **连接手机…** (or *Settings → 手机连接*). Then any of:
 
-To switch to another computer later: *Settings → 连接 → 更换电脑*, or *更换电脑地址* on the offline page.
+- **Scan with the phone's camera.** The page that opens offers *用 App 打开* (or the APK if the app is missing).
+- **Scan inside the app**: *扫描电脑上的二维码* on the setup page (asks for camera permission once).
+- **Same Wi-Fi**: the setup page lists computers found on the network (mDNS); tap yours and type the 6-digit code.
+- **By address**: *手动输入电脑地址*, e.g. `192.168.1.23` or a Tailscale `100.x.y.z`, then the 6-digit code.
+
+The app stores every address the computer reported (Wi-Fi, Tailscale) and on each start uses the first one that
+answers, so the same pairing works at home and, with Tailscale, away from home. To pair again or switch computers:
+*Settings → 连接 → 重新配对*, or the button on the offline page.
 
 ## 3. Build it yourself (optional)
 
@@ -75,12 +79,15 @@ Then build with `PAPERSCROLL_KEYSTORE=/path/release.jks PAPERSCROLL_KEYSTORE_PAS
 
 ## How it works
 
-- `app/shell/` holds the only bundled pages: the setup page (`index.html`) and the offline page.
-- `ServerConfigPlugin` stores the address in the app's private preferences. Pages switch it with links:
-  `paperscroll://set?url=…`, `paperscroll://reset`, `paperscroll://retry`.
-- `MainActivity` reads the saved address before the Capacitor bridge starts and uses it as `server.url`, so the
-  interface and native plugins run on your server's origin.
-- The WebView's user agent ends in `PaperScrollShell/2`, which tells the interface it can offer *更换电脑*.
+- `app/shell/` holds the only bundled pages: the setup page (`index.html`, with the jsQR scanner) and the offline page.
+- `ServerConfigPlugin` stores the computer's addresses and access token in the app's private preferences and finds
+  computers on the Wi-Fi (`discover()`, Android NSD, service `_paperscroll._tcp`). Pages change the pairing with
+  links: `paperscroll://pair?t=…&a=…&n=…`, `paperscroll://reset`, `paperscroll://retry`; the same `pair` link opens
+  the app from the browser.
+- `MainActivity` probes the saved addresses (`/api/ping`, ~1.5 s), sets the token cookie for them, and uses the
+  first that answers as `server.url` before the Capacitor bridge starts, so the interface and native plugins run on
+  your server's origin.
+- The WebView's user agent ends in `PaperScrollShell/2`, which tells the interface it can offer *重新配对*.
 
 ## Customising
 
@@ -95,7 +102,7 @@ Then build with `PAPERSCROLL_KEYSTORE=/path/release.jks PAPERSCROLL_KEYSTORE_PAS
 
 - The app ignores the system font-size setting (WebView text zoom) because it breaks the one-card-per-screen
   layout; use *Settings → 阅读 → 字号* in the app instead.
-- Cleartext HTTP is allowed because traffic inside a tailnet is already encrypted by WireGuard. On an untrusted
-  network use HTTPS instead (e.g. `tailscale serve --https`).
+- Cleartext HTTP is allowed: on your own Wi-Fi and inside a tailnet (encrypted by WireGuard) that is acceptable,
+  and requests carry the pairing token. On an untrusted network use Tailscale or HTTPS (`tailscale serve --https`).
 - Some Android skins (Huawei, Xiaomi, OPPO…) stop VPN apps in the background: allow Tailscale to run in the
   background and exclude it from battery optimisation.

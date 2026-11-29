@@ -29,8 +29,9 @@ Created on first start. Edit it while the server is stopped, or use the app for 
   "categories": ["cs.AI", "cs.LG", "cs.CV", "cs.CL", "cs.RO", "cs.IR", "cs.SD", "eess.AS", "eess.IV"],
   "window_days": 90,
   "sync_times": ["12:35", "23:30"],
-  "host": "127.0.0.1",
+  "host": "0.0.0.0",
   "port": 8765,
+  "access_token": "…created on first start…",
   "openalex_api_key": "",
   "s2_api_key": ""
 }
@@ -41,8 +42,10 @@ Created on first start. Edit it while the server is stopped, or use the app for 
 | `categories` | 9 AI-related categories | arXiv category codes |
 | `window_days` | `90` | rolling window kept in the database |
 | `sync_times` | `["12:35", "23:30"]` | local times for the incremental sync; arXiv publishes new papers once a day (~20:00 US Eastern) |
-| `host` | `127.0.0.1` | `0.0.0.0` exposes it on all interfaces — read [Security](server.md#security) first |
-| `port` | `8765` | |
+| `host` | `0.0.0.0` | all interfaces, so phones on the same Wi-Fi can pair; `127.0.0.1` = this computer (and `tailscale serve`) only. Configs created before 0.3.0 keep `127.0.0.1` |
+| `port` | `8765` | the desktop app moves to the next free port if 8765 is taken |
+| `access_token` | random | what pairing hands out; every request needs it ([Security](server.md#security)). Delete it (server stopped) or use *取消所有设备的配对* to unpair every device |
+| `auto_tailscale` | `false` (`true` in the desktop app) | run `tailscale serve --bg --tcp=8766 tcp://127.0.0.1:<port>` on start when Tailscale is signed in and 8766 is free |
 | `openalex_api_key` | empty | without a key: ≤400 requests/day on the shared anonymous budget (≈20k papers/day) |
 | `s2_api_key` | empty | without a key Semantic Scholar is usually rate-limited and simply skipped |
 
@@ -51,6 +54,9 @@ Created on first start. Edit it while the server is stopped, or use the app for 
 | Variable | Effect |
 |---|---|
 | `PAPERSCROLL_DATA` | put `data/` somewhere else (e.g. a bigger disk) |
+| `PAPERSCROLL_WEB` | serve the interface from another folder (the desktop build uses its bundled copy) |
+| `PAPERSCROLL_AUTH=0` | switch the pairing check off — for local tests only |
+| `HF_ENDPOINT` | Hugging Face mirror for the model download (set automatically to hf-mirror.com when huggingface.co is unreachable) |
 | `HTTPS_PROXY` / `HTTP_PROXY` | proxy for arXiv / OpenAlex / model download (honoured by httpx and Hugging Face) |
 | `PAPERSCROLL_SERVER` | default server address for `app/build-apk.*` |
 

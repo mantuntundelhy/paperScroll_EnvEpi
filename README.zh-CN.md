@@ -82,29 +82,46 @@ arXiv 每天上新几百篇，光看标题就要花很久。PaperScroll 把它�
 
 ## 快速开始
 
-需要：一台常开的电脑（Windows 10/11、Linux 或 macOS）、Python 3.11–3.12 和 [uv](https://docs.astral.sh/uv/)；
-手机端需要一个私有网络，比如 Tailscale。
+**1. 电脑：安装 PaperScroll 桌面版**（Windows 10/11）
+
+从 [Releases](https://github.com/yanggoumao2/paperscroll/releases/latest) 下载 `PaperScroll-Setup-<版本>.exe`，双击安装。
+不需要 Python，不用敲命令，也不需要管理员权限。装好后会打开一个窗口：用一句**英文**写你的研究方向，就能开始刷。
+它常驻在右下角托盘，开机自动启动，每天自动同步新论文。第一次同步时会在后台下载论文和向量模型（约 120 MB），
+期间可以正常使用。Windows 问是否允许 PaperScroll 访问网络时，点**允许**。
+
+> 安装包没有代码签名，Windows 可能提示「已保护你的电脑」：点「更多信息 → 仍要运行」。
+
+**2. 手机：扫码配对**
+
+在电脑上点托盘图标 → **连接手机…**，会显示一个二维码和一个 6 位配对码。
+- **安卓**：用手机相机扫二维码。没装 App 的话，页面会提供下载；装好后点「用 App 打开」就配对完成了。
+  也可以先打开 App，在「同一个 Wi-Fi 下的电脑」里点你的电脑，再输入配对码。
+- **iPhone / iPad**：用相机扫二维码，在 Safari 里打开，再点「分享」→「添加到主屏幕」。
+
+只有配对过的设备能打开你的 PaperScroll。手机和电脑在同一个 Wi-Fi 下即可使用。
+**想在外面也能刷**：电脑和手机都装上 [Tailscale](https://tailscale.com/download) 并登录同一个账号，桌面版会自动配置好转发，
+重新扫一次码即可。详见 [docs/desktop.md](docs/desktop.md)。
+
+macOS / Linux 暂时没有安装包，可以用源码运行桌面版或服务端（见下）。
+
+<details>
+<summary>从源码运行（开发者 / macOS / Linux）</summary>
+
+需要 Python 3.11–3.12 和 [uv](https://docs.astral.sh/uv/)。
 
 ```bash
 git clone https://github.com/yanggoumao2/paperscroll.git
 cd paperscroll/server
 uv sync                      # 在 server/.venv 里安装依赖
-uv run python run.py         # 启动服务 http://127.0.0.1:8765
+uv run python run.py         # 启动服务，并打印带配对令牌的地址 http://127.0.0.1:8765/?t=…
 ```
 
-浏览器打开 <http://127.0.0.1:8765>，用一句**英文**描述你的研究方向，就可以开始刷了。
-第一次启动会下载向量模型（约 240 MB），并回填默认类目最近 90 天的论文（约 5 万篇，视网络大约半小时左右）；
-建库过程中就可以开始使用。
+用浏览器打开打印出来的地址。常驻后台的方法见 [docs/server.md](docs/server.md#run-it-in-the-background)；
+带托盘图标的桌面版：`python desktop/paperscroll_desktop.py`（见 [docs/desktop.md](docs/desktop.md)）。
+安卓 App 和 iPhone 的细节见 [docs/android.md](docs/android.md)、[docs/ios.md](docs/ios.md)。
+</details>
 
-接下来：
-1. **让它常驻后台** —— [Windows 计划任务 / Linux systemd / macOS launchd](docs/server.md#run-it-in-the-background)
-2. **让手机能访问** —— 用 `tailscale serve` [只暴露给自己的设备](docs/server.md#reach-it-from-your-phone)
-3. **在手机上打开** —— 电脑上打开 *设置 → 手机连接*，能看到手机该用的地址和二维码
-   - **安卓**：从 [Releases](https://github.com/yanggoumao2/paperscroll/releases/latest) 下载安装 APK，第一次打开时填这个地址（[详细说明](docs/android.md)）
-   - **iPhone / iPad**：用相机扫二维码，在 Safari 里点「分享」→「添加到主屏幕」（[详细说明](docs/ios.md)）
-
-国内用户：arXiv 和 OpenAlex 通常可以直连；首次下载模型（Hugging Face）可能需要代理，
-启动前设置 `HTTPS_PROXY` 即可，或从别的机器拷贝 `data/models/`。
+国内用户：arXiv 和 OpenAlex 通常可以直连；Hugging Face 连不上时，会自动改用 hf-mirror.com 镜像下载模型。
 
 ## 配置
 
@@ -119,8 +136,8 @@ uv run python run.py         # 启动服务 http://127.0.0.1:8765
 
 - 你的课题、阅读记录和笔记只存在你自己的电脑上。对外请求只发往 arXiv、OpenAlex 和（若配置）Semantic Scholar，
   内容只有论文编号。
-- 服务**没有登录认证**。默认只监听 `127.0.0.1`，请通过 Tailscale 等私有网络访问，不要直接暴露到公网。
-  详见 [docs/server.md](docs/server.md#security)。
+- 只有和电脑**配对过**的设备才能访问（扫码或 6 位配对码，配对码 10 分钟有效、最多试 5 次）。服务监听局域网，
+  方便同一 Wi-Fi 的手机连接；不要把端口直接暴露到公网，在外面请用 Tailscale。详见 [docs/server.md](docs/server.md#security)。
 
 ## 路线图
 
@@ -128,6 +145,8 @@ uv run python run.py         # 启动服务 http://127.0.0.1:8765
 - [ ] 没有 arXiv HTML 版的论文，从 PDF 中提取主图
 - [ ] 可选的本地大模型一句话总结
 - [x] GitHub Releases 提供正式签名的 APK；iPhone / iPad 通过「添加到主屏幕」使用
+- [x] Windows 桌面版安装包，扫码配对手机
+- [ ] macOS / Linux 安装包
 - [ ] 原生 iOS App（需要 Mac 和苹果开发者账号，欢迎贡献）
 - [ ] 更多来源（OpenReview、bioRxiv），关注作者 / 会议
 

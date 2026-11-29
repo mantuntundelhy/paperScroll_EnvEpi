@@ -23,6 +23,31 @@ The font files are subsets of the official releases; the full OFL text is at <ht
 | FastAPI, Uvicorn, httpx, NumPy, fastembed (Python dependencies) | MIT / BSD / Apache-2.0 |
 | Capacitor and plugins (Android shell) | MIT |
 | AndroidX libraries | Apache-2.0 |
+| python-zeroconf (local-network discovery) | LGPL-2.1-or-later |
+
+## Bundled in the desktop app (Windows installer / app folder)
+
+The desktop build packs a Python runtime and the server's dependencies with PyInstaller:
+
+| Component | License |
+|---|---|
+| CPython | PSF License |
+| FastAPI, Starlette, Pydantic, Uvicorn, httpx, NumPy | MIT / BSD |
+| fastembed, tokenizers, huggingface_hub | Apache-2.0 |
+| ONNX Runtime | MIT |
+| Pillow | MIT-CMU (HPND) |
+| python-zeroconf | LGPL-2.1-or-later — shipped as unmodified `.py` files in `_internal/zeroconf/`, which you may replace |
+| pystray | LGPL-3.0 — shipped as unmodified `.py` files in `_internal/pystray/`, which you may replace |
+| PyInstaller bootloader | GPL-2.0 with an exception that allows distributing it with any program |
+| Microsoft Visual C++ runtime (`msvcp140*.dll`, `vcruntime140*.dll`) | redistributable under the Visual Studio license terms |
+
+The installer is built with [Inno Setup](https://jrsoftware.org/isinfo.php) (free, Inno Setup License).
+Sources of every component are available from their project pages.
+
+## jsQR (`app/shell/vendor/jsQR.js`)
+
+jsQR 1.4.0 by Cosmo Wolfe — Apache License 2.0, see `app/shell/vendor/jsQR.LICENSE`. Used by the Android setup
+page to read the pairing QR code.
 
 ## Data sources
 

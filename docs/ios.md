@@ -6,14 +6,19 @@ Apple developer account needed.
 
 ## Set up
 
-1. Make the server reachable from the iPhone/iPad — install [Tailscale](https://apps.apple.com/app/tailscale/id1470499037)
-   and sign in with the same account as the computer (see [server.md](server.md#reach-it-from-your-phone)).
-2. On the computer, open PaperScroll → *Settings* → **手机连接 (phone connection)** and scan the QR code with
-   the iPhone camera, or type the address (e.g. `http://100.x.y.z:8766`) in **Safari**.
-3. In Safari tap **Share** → **Add to Home Screen** → **Add**.
-4. Open PaperScroll from the new Home Screen icon.
+1. On the computer: PaperScroll tray icon → **连接手机…** (or *Settings → 手机连接*).
+2. Scan the QR code with the iPhone/iPad **Camera** and open the link in **Safari** (from WeChat etc., choose
+   *Open in Safari* first). Tap **开始使用** — this pairs the device.
+3. In Safari tap **Share** → **Add to Home Screen** → **Add**, and open PaperScroll from the new icon.
+
+Same Wi-Fi as the computer is enough. Away from home: install [Tailscale](https://apps.apple.com/app/tailscale/id1470499037)
+on the iPhone and the computer with the same account, then scan the code again.
 
 iPad: the same steps; the feed is shown as a centred reading column in both orientations.
+
+A Home Screen app keeps its own cookies, separate from Safari, so the address it is added with carries the pairing
+token (PaperScroll puts it there for you). If the Home Screen app ever shows *先和电脑配对*, delete the icon, scan
+the code again and re-add it.
 
 ## Recommended: HTTPS
 

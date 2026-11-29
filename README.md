@@ -107,28 +107,47 @@ over your private network (e.g. [Tailscale](https://tailscale.com)).
 
 ## Quick start
 
-You need: a computer that stays on (Windows 10/11, Linux or macOS), Python 3.11–3.12 with
-[uv](https://docs.astral.sh/uv/), and — for the phone — a private network such as Tailscale.
+**1. Computer: install the PaperScroll desktop app** (Windows 10/11)
+
+Download `PaperScroll-Setup-<version>.exe` from [Releases](https://github.com/yanggoumao2/paperscroll/releases/latest)
+and run it. No Python, no command line and no administrator rights needed. A window opens: describe your research
+in one English sentence and start scrolling. PaperScroll stays in the tray, starts with Windows and syncs new papers
+twice a day. The first sync downloads papers and the embedding model (~120 MB) in the background; you can use it
+meanwhile. When Windows asks whether PaperScroll may use the network, click **Allow**.
+
+> The installer is not code-signed, so SmartScreen may warn: *More info → Run anyway*.
+
+**2. Phone: scan to pair**
+
+On the computer, tray icon → **连接手机… (connect phone)** shows a QR code and a 6-digit code.
+- **Android**: scan the QR code with the camera. If the app is missing, the page offers it; then tap *用 App 打开*.
+  Or open the app, pick your computer under *同一个 Wi-Fi 下的电脑* and type the code.
+- **iPhone / iPad**: scan the QR code, open it in Safari, then *Share → Add to Home Screen*.
+
+Only paired devices can open your PaperScroll. On the same Wi-Fi it just works. **Away from home**: install
+[Tailscale](https://tailscale.com/download) on the computer and the phone with the same account; the desktop app
+sets up the forwarding itself — scan the code once more. Details: [docs/desktop.md](docs/desktop.md).
+
+No macOS/Linux packages yet: run from source (below).
+
+<details>
+<summary>Run from source (developers, macOS, Linux)</summary>
+
+You need Python 3.11–3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/yanggoumao2/paperscroll.git
 cd paperscroll/server
 uv sync                      # creates server/.venv with the dependencies
-uv run python run.py         # serves http://127.0.0.1:8765
+uv run python run.py         # prints the address with your access token: http://127.0.0.1:8765/?t=…
 ```
 
-Open <http://127.0.0.1:8765>, describe your research topic in one English sentence, and start scrolling.
-The first start downloads the embedding model (~240 MB) and backfills the last 90 days of the default
-categories (~50k papers, roughly 20–40 minutes depending on your connection); the feed works as soon as the
-first papers are indexed.
+Open the printed address. Background service: [docs/server.md](docs/server.md#run-it-in-the-background).
+Tray app from source: `python desktop/paperscroll_desktop.py` ([docs/desktop.md](docs/desktop.md)).
+Phones: [docs/android.md](docs/android.md), [docs/ios.md](docs/ios.md).
+</details>
 
-Then:
-1. **Keep it running** — [Windows scheduled task, Linux systemd or macOS launchd](docs/server.md#run-it-in-the-background).
-2. **Reach it from the phone** — [expose it to your tailnet](docs/server.md#reach-it-from-your-phone) with `tailscale serve`.
-3. **Open it on the phone** — *Settings → 手机连接* on the computer shows the address and a QR code.
-   - **Android**: install the APK from [Releases](https://github.com/yanggoumao2/paperscroll/releases/latest)
-     and enter that address on first launch ([details](docs/android.md)).
-   - **iPhone / iPad**: scan the QR code, then Safari → *Share* → *Add to Home Screen* ([details](docs/ios.md)).
+If huggingface.co is unreachable (e.g. mainland China), the model is downloaded from hf-mirror.com automatically.
 
 ## Configuration
 
@@ -145,8 +164,9 @@ Optional free API keys make enrichment faster:
 
 - Your topic, interactions and notes never leave your computer. Outgoing requests go only to arXiv,
   OpenAlex and (if configured) Semantic Scholar, and contain paper identifiers only.
-- The server has **no authentication**. By default it listens on `127.0.0.1` only; expose it through a private
-  network such as Tailscale, never directly to the internet. See [docs/server.md](docs/server.md#security).
+- Only devices **paired** with the computer can use it (QR code, or a 6-digit code valid for 10 minutes and
+  5 attempts). The server listens on the local network so phones on the same Wi-Fi can connect; never forward the
+  port to the internet — use Tailscale away from home. See [docs/server.md](docs/server.md#security).
 
 ## Roadmap
 
@@ -154,6 +174,8 @@ Optional free API keys make enrichment faster:
 - [ ] Fallback key figure from the PDF for papers without an arXiv HTML version
 - [ ] Optional on-device or local-LLM one-line summaries
 - [x] Release-signed APK in GitHub Releases; iPhone/iPad as a Home Screen web app
+- [x] Windows desktop installer with QR pairing for phones
+- [ ] macOS / Linux packages
 - [ ] Native iOS shell (needs a Mac and an Apple developer account — contributions welcome)
 - [ ] More sources (OpenReview, bioRxiv) and author/venue follow lists
 

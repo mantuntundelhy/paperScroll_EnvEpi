@@ -99,7 +99,12 @@ Then `launchctl load ~/Library/LaunchAgents/org.paperscroll.server.plist`.
 
 ## Reach it from your phone
 
-The server listens on `127.0.0.1:8765` only. The recommended way to reach it from a phone is
+New installs listen on all interfaces (`"host": "0.0.0.0"`), so a phone **on the same Wi-Fi** can connect right
+away: *Settings → 手机连接* shows a QR code that pairs the phone (see [Security](#security)). On Windows, allow
+Python / PaperScroll through the firewall when asked. Older configs keep `"host": "127.0.0.1"`; change it to
+`"0.0.0.0"` to allow this.
+
+Away from home, the recommended way to reach it is
 [Tailscale](https://tailscale.com) (free for personal use): a private, encrypted network between your own
 devices that works across Wi-Fi, mobile data and NAT, with nothing exposed to the internet.
 
@@ -117,10 +122,8 @@ devices that works across Wi-Fi, mobile data and NAT, with nothing exposed to th
 
    `tailscale ip -4` prints the computer's Tailscale IP (`100.x.y.z`). The settings survive reboots.
    Check with `tailscale serve status`; undo with `tailscale serve reset`.
-3. On the phone (Tailscale connected), open `http://100.x.y.z:8766` in the browser — you should see the feed.
-   *Settings → 手机连接* on the computer lists the working addresses with a QR code.
-   Then install the [Android app](android.md) and enter that address, or on iPhone/iPad
-   [add it to the Home Screen](ios.md).
+3. Open *Settings → 手机连接* on the computer and scan the QR code again: the phone now knows both the Wi-Fi and
+   the Tailscale address and uses whichever answers. (The [desktop app](desktop.md) runs step 2 by itself.)
 
 **If the phone cannot connect**
 - Make sure Tailscale on the phone says *Connected*. Some Android skins (Huawei, Xiaomi, OPPO…) kill VPN apps in
@@ -130,17 +133,27 @@ devices that works across Wi-Fi, mobile data and NAT, with nothing exposed to th
   often causes this: exclude `100.64.0.0/10` (and your LAN) from the TUN, or add a
   `PROCESS-NAME,tailscaled(.exe),DIRECT` rule.
 
-**Without Tailscale**: you can set `"host": "0.0.0.0"` in `data/config.json` and use the computer's LAN IP while
-on the same Wi-Fi, but read [Security](#security) first. ZeroTier, WireGuard or any VPN you control work the same way.
+ZeroTier, WireGuard or any VPN you control work the same way.
 
 ## Security
 
-PaperScroll has **no login**. Anyone who can reach the port can read your library and change your settings.
+Every request needs an **access token**, created on first start and kept in `data/config.json`
+(`access_token`). Devices get it by pairing:
 
-- Keep the default `"host": "127.0.0.1"` and publish through Tailscale (`tailscale serve` is tailnet-only).
-- Do not port-forward it on your router and do not use `tailscale funnel`.
-- If you bind to `0.0.0.0`, do it only on a network you trust and consider a firewall rule limiting the source.
-- API keys are stored in plain text in `data/config.json`; the `data/` directory is git-ignored — keep it that way.
+- the QR code on *Settings → 手机连接* (a link to `/pair?t=<token>&a=<addresses>`), or
+- the 6-digit code shown next to it, valid for 10 minutes, one device and 5 attempts.
+
+Browsers then keep the token in a cookie. `python run.py --url` prints a link with the token for the computer
+itself. *Settings → 手机连接 → 取消所有设备的配对* creates a new token, which unpairs every device.
+Requests from `127.0.0.1` are not exempt, because `tailscale serve` forwards phones' connections from there too.
+Without a token, the server answers only the pairing page, `/api/ping` (name and version), icons and the APK
+download.
+
+- Do not port-forward it on your router and do not use `tailscale funnel`: the token is the only protection, and
+  traffic over plain HTTP on an untrusted network can be read.
+- The server announces itself on the local network (mDNS, `_paperscroll._tcp`) with the computer's name.
+- API keys and the token are stored in plain text in `data/config.json`; the `data/` directory is git-ignored —
+  keep it that way.
 
 ## Updating
 

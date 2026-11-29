@@ -372,6 +372,10 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 .qr { width: 196px; max-width: 60%; background: #fff; padding: 6px; margin: 4px 0 10px; }
 .qr:empty { display: none; }
 .qr svg { display: block; width: 100%; height: auto; }
+.pair-code { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
+.pair-code b { font-family: var(--mono); font-size: 26px; letter-spacing: .08em; color: var(--ink); }
+.pair-code span { color: var(--muted); font-size: 13px; }
+.connect-list .addr { cursor: default; }
 .hint { font-size: 13px; line-height: 1.7; color: var(--ink-2); }
 .hint code { font-family: var(--mono); font-size: 12px; background: var(--paper-2); padding: 1px 4px; }
 

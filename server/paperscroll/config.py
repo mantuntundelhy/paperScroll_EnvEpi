@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]          # repository root
 DATA = Path(os.environ.get("PAPERSCROLL_DATA") or ROOT / "data")   # database, figures, model, config, logs
-WEB = ROOT / "web"
+WEB = Path(os.environ.get("PAPERSCROLL_WEB") or ROOT / "web")   # the desktop build points this at its bundled copy
 DB_PATH = DATA / "paperscroll.db"
 FIG_DIR = DATA / "figs"
 MODEL_DIR = DATA / "models"
@@ -27,7 +27,8 @@ DEFAULTS = {
     "deepl_api_key": "",
     "translate_lang": "ZH-HANS",
     "sync_times": ["12:35", "23:30"],
-    "host": "127.0.0.1",
+    "host": "0.0.0.0",       # reachable from phones on the same Wi-Fi; every request needs the pairing token (auth.py)
+    "auto_tailscale": False,  # desktop app: forward port 8766 over Tailscale automatically when Tailscale is signed in
     "port": 8765,
     "recommender": "v2",     # "v1" = the original Rocchio ranking
 }
