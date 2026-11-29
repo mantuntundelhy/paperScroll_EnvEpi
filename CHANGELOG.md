@@ -2,7 +2,7 @@
 
 PaperScroll is actively maintained; this file lists user-visible changes. Dates are UTC+8.
 
-## Unreleased
+## 0.3.2 — 2026-11-29
 
 - Phones: English text is set ragged-right instead of justified (a narrow column left big, uneven gaps between
   words, most visible in close reading); tablets and computers keep the justified column. Close reading follows

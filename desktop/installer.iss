@@ -2,7 +2,7 @@
 ; Per-user install: no administrator rights needed. Data lives in %APPDATA%\PaperScroll and is kept on uninstall.
 
 #ifndef AppVersion
-  #define AppVersion "0.3.1"
+  #define AppVersion "0.3.2"
 #endif
 
 [Setup]
