@@ -502,7 +502,8 @@ def make_tray(show, quit_, update_started=None):
                 webbrowser.open(RELEASES)
         threading.Thread(target=work, daemon=True).start()
 
-    icon = pystray.Icon(APP, _icon_image(), f"{APP} · 运行中", menu)
+    # the X11 tray backend (Linux) can only show Latin-1 text in the title
+    icon = pystray.Icon(APP, _icon_image(), APP if sys.platform.startswith("linux") else f"{APP} · 运行中", menu)
 
     def later():
         update["tag"] = newer_release()
@@ -539,20 +540,25 @@ def main() -> None:
         return
 
     if window:
+        icon = None
+
         def quit_():
-            icon.stop()
+            if icon:
+                icon.stop()
             window.quit()
-        icon = make_tray(show, quit_, update_started=lambda: threading.Timer(0.5, quit_).start())
         window.api._on_update_started = lambda: threading.Timer(1.5, quit_).start()
-        window.on_hide = lambda: icon.notify("PaperScroll 还在后台运行，手机可以继续连接。从右下角托盘图标打开或退出。", APP)
-        try:
+        try:   # no tray on some Linux desktops (or an X11 tray that fails): closing the window then quits
+            icon = make_tray(show, quit_, update_started=lambda: threading.Timer(0.5, quit_).start())
+            window.on_hide = lambda: icon.notify("PaperScroll 还在后台运行，手机可以继续连接。从右下角托盘图标打开或退出。", APP)
             icon.run_detached()
         except Exception:
             log.exception("tray unavailable")
             window.has_tray = False
+            icon = None
         window.run()   # blocks until the window is destroyed (tray → 退出, or closing it when there is no tray)
         try:
-            icon.stop()
+            if icon:
+                icon.stop()
         except Exception:
             pass
     else:
@@ -562,8 +568,8 @@ def main() -> None:
         def quit_():
             server.should_exit = True
             icon.stop()
-        icon = make_tray(show, quit_, update_started=lambda: threading.Timer(0.5, quit_).start())
         try:
+            icon = make_tray(show, quit_, update_started=lambda: threading.Timer(0.5, quit_).start())
             icon.run()
         except Exception:   # no tray available (some Linux desktops): keep serving until killed
             log.exception("tray unavailable")
