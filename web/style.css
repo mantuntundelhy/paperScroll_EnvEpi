@@ -305,7 +305,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 @keyframes fade { from { opacity: 0; } }
 .sheet-grip { width: 42px; height: 4px; border-radius: 4px; background: var(--rule); margin: 6px auto 14px; }
 .sheet h3 { margin: 0 0 10px; font-family: var(--serif); font-size: 24px; line-height: 1.12; font-weight: 600; }
-.sheet .abs { font-family: var(--serif); font-size: 18px; line-height: 1.6; color: var(--ink-2);
+.sheet .abs { font-family: var(--serif); font-size: calc(var(--fs) * 1.12); line-height: 1.6; color: var(--ink-2);
   text-align: justify; text-justify: inter-word; hyphens: auto; -webkit-hyphens: auto; }
 .sheet .abs .s-p { color: var(--ink); background: linear-gradient(transparent 62%, var(--ochre-soft) 62%); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .sheet .abs .s-m { color: var(--ink); background: linear-gradient(transparent 62%, var(--red-soft) 62%); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
@@ -579,3 +579,9 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .ts-steps code { font-family: var(--mono); font-size: 12px; background: var(--paper); padding: 1px 4px; word-break: break-all; }
 .ts-steps .btn.small { margin: 0 6px 4px 0; }
 .ts-msg:empty { display: none; }
+
+/* phones: a narrow column cannot be justified evenly (5–6 English words a line leave big, uneven gaps between
+   words), so text is set ragged-right there; tablets and computers keep the justified column */
+@media (max-width: 600px) {
+  .g-row, .tldr, .rest, .sheet .abs { text-align: left; text-justify: auto; }
+}
