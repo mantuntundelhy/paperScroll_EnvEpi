@@ -19,6 +19,10 @@
   const bundled = location.hostname === "localhost";   // old APKs ship the UI inside; new ones load it from the PC
   // the generic Android app (any user's server, saved on the phone) marks its WebView; it is switched with paperscroll:// links
   const shell2 = /PaperScrollShell\/2/.test(navigator.userAgent);
+  // a phone or tablet (the pairing QR code only makes sense on the computer itself)
+  const phone = /Android|iPhone|iPad|iPod|Mobile/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  // wide screens (desktop app, browser on a computer): sidebar + two-column paper spread
+  const wideMQ = matchMedia("(min-width: 1024px)");
   const server = () => (native && bundled ? ls.get("server", DEFAULT_SERVER) : "").replace(/\/$/, "");
   const abs = (p) => (p && p.startsWith("/") ? server() + p : p);
 
@@ -197,21 +201,25 @@
     const kinds = (g.kinds || []).map((k) => `<span class="kind">${esc(k)}</span>`).join("");
     const why = whyHTML(c);
     const facts = factsHTML(c);
-    return `
-      <div class="card-body">
-        <div class="folio" ${r()}><span class="no">No.${String(idx).padStart(4, "0")}</span><span>${esc(c.primary)}</span>
-          <span class="grow"></span><span>${esc(c.published)}</span><button class="tr-btn" data-act="translate" aria-label="翻译这篇">译</button></div>
-        ${g.name || kinds ? `<div class="kick" ${r()}>${g.name ? `<span class="name">${esc(g.name)}</span>` : ""}${kinds}</div>` : ""}
+    const folio = `<div class="folio" ${r()}><span class="no">No.${String(idx).padStart(4, "0")}</span><span>${esc(c.primary)}</span>
+          <span class="grow"></span><span>${esc(c.published)}</span><button class="tr-btn" data-act="translate" aria-label="翻译这篇">译</button></div>`;
+    const head = `${g.name || kinds ? `<div class="kick" ${r()}>${g.name ? `<span class="name">${esc(g.name)}</span>` : ""}${kinds}</div>` : ""}
         <h2 lang="en" ${r()}>${esc(c.title)}</h2>
-        ${why ? `<div class="why" ${r()}>${why}</div>` : ""}
-        ${plate}
-        ${glance}
-        ${rest ? `<p class="rest" lang="en" data-act="detail"><span class="lbl">摘要其余</span>${hi(rest)}</p>` : ""}
-        <div class="meta" ${r()}>
+        ${why ? `<div class="why" ${r()}>${why}</div>` : ""}`;
+    const restP = rest ? `<p class="rest" lang="en" data-act="detail"><span class="lbl">摘要其余</span>${hi(rest)}</p>` : "";
+    const text = `${glance}
+        ${restP}`;
+    const meta = `<div class="meta" ${r()}>
           ${d !== "min" ? `<div class="byline">${authors}${c.affiliations.length ? `<span class="affs"> · ${c.affiliations.slice(0, 2).map(esc).join(" · ")}</span>` : ""}</div>` : ""}
           ${facts ? `<div class="facts">${facts}</div>` : ""}
-        </div>
-      </div>
+        </div>`;
+    const tail = text + meta;
+    const body = wideMQ.matches && c.fig   // wide: headline across; figure + rest of the abstract | problem/method/result + authors
+      ? `<div class="card-body wide">${folio}<div class="headline">${head}</div><div class="spread"><div class="col-fig">${plate}${restP}</div><div class="col-text">${glance}${meta}</div></div></div>`
+      : wideMQ.matches
+        ? `<div class="card-body wide">${folio}<div class="spread nofig"><div class="col-text">${head}${plate}${tail}</div></div></div>`
+        : `<div class="card-body">${folio}${head}${plate}${tail}</div>`;
+    return `${body}
       <div class="actions">
         <button data-act="like" class="like ${c.liked ? "on" : ""}" aria-label="喜欢">${IC.like}<span>喜欢</span></button>
         <button data-act="save" class="save ${c.saved ? "on" : ""}" aria-label="收藏">${IC.save}<span>收藏</span></button>
@@ -253,7 +261,8 @@
   function fitCard(el) {
     if (!el || !el.isConnected) return;
     if (scrolling) { fitQueue.add(el); return; }       // changing layout mid-swipe makes scroll-snap jump back
-    const body = $(".card-body", el); if (!body || !body.clientHeight) return;   // hidden view: refit later
+    const wide = $(".spread:not(.nofig)", el);
+    const body = wide ? $(".col-text", el) : $(".card-body", el); if (!body || !body.clientHeight) return;   // hidden view: refit later
     if (document.fonts && document.fonts.status !== "loaded" && !el._fontWait) {
       el._fontWait = true;
       document.fonts.ready.then(() => { el._fontWait = false; requestAnimationFrame(() => fitCard(el)); });
@@ -261,12 +270,23 @@
     const paras = $$(".g-row, .tldr", el);
     const set = (n) => paras.forEach((d) => { d.style.webkitLineClamp = String(d.classList.contains("g-m") ? n + 1 : d.classList.contains("tldr") ? n * 2 : n); });
     const rest = $(".rest", el); if (rest) rest.style.display = "none";
-    const facts = $(".facts", el), why = $(".why", el), h2 = $("h2", el);
+    const facts = $(".facts", el), why = wide ? null : $(".why", el), h2 = wide ? null : $("h2", el);   // wide: headline is outside the text column
     if (facts) facts.style.display = ""; if (why) why.style.display = ""; if (h2) h2.style.webkitLineClamp = "";
     if ($(".plate", el)) $(".plate", el).style.display = "";
     const H = body.clientHeight;
-    const plate = $(".plate", el), img = plate && $("img", plate);
+    let plate = $(".plate", el);
+    const img = plate && $("img", plate);
     let fig = 0, figMin = 0;
+    if (wide && plate) {   // the figure has its own column: as large as the column allows, cropped only if taller
+      // very wide figures (> 2:1) would be a thin strip in one column: they span the whole spread instead
+      const pano = !!(img && img.naturalWidth && img.naturalWidth > 2 * img.naturalHeight);
+      wide.classList.toggle("pano", pano);
+      const room = pano ? wide.clientHeight * 0.46 : $(".col-fig", el).clientHeight;
+      const natural = img && img.naturalWidth ? (plate.clientWidth - 14) * img.naturalHeight / img.naturalWidth + 14 : room * 0.6;
+      plate.style.height = Math.min(natural, room) + "px";
+      plate.classList.toggle("crop", natural > room + 2);
+      plate = null;          // the text column below is fitted on its own
+    }
     if (plate) {
       const W = plate.clientWidth;
       const natural = img && img.naturalWidth ? (W - 14) * img.naturalHeight / img.naturalWidth + 14 : H * 0.34;  // loading: placeholder
@@ -311,10 +331,12 @@
       plate.classList.toggle("crop", natural > fig + 2);
     }
     // space left over: show the rest of the abstract
-    if (rest && fits(body)) {
+    // wide: the rest fills the space under the figure (or, under a panorama figure, the left column)
+    const restFits = () => (wide ? rest.getBoundingClientRect().bottom <= wide.getBoundingClientRect().bottom + 1 : fits(body));
+    if (rest && (wide || fits(body))) {
       rest.style.display = "-webkit-box";
-      let lines = 30; rest.style.webkitLineClamp = "30";
-      while (lines >= 2 && !fits(body)) { lines -= 1; rest.style.webkitLineClamp = String(lines); }
+      let lines = wide ? 60 : 30; rest.style.webkitLineClamp = String(lines);
+      while (lines >= 2 && !restFits()) { lines -= 1; rest.style.webkitLineClamp = String(lines); }
       if (lines < 2) rest.style.display = "none";
     }
   }
@@ -355,13 +377,14 @@
       first.classList.add("in");
       if (!ls.get("hinted", false)) {
         const h = document.createElement("div");
-        h.className = "swipe-hint"; h.innerHTML = "↑<span>上滑看下一篇 · 双击喜欢</span>";
+        h.className = "swipe-hint"; h.innerHTML = wideMQ.matches ? "↓<span>滚轮或 ↓ 键看下一篇 · L 喜欢</span>" : "↑<span>上滑看下一篇 · 双击喜欢</span>";
         first.appendChild(h); ls.set("hinted", true);
         setTimeout(() => h.remove(), 4500);
       }
     }
   }
 
+  wideMQ.addEventListener("change", () => rerenderCards());
   function rerenderCards() {
     $$(".card:not(.skeleton)", feedEl).forEach((el) => {
       const c = state.cards.find((x) => x.id === el.dataset.id);
@@ -875,7 +898,7 @@
       renderStatus(s);
       api("/api/recsys").then(renderRecsys).catch(() => { $("#s-recsys").textContent = "—"; });
       api("/api/translate/info").then(renderTranslate).catch(() => { $("#s-tr-usage").textContent = "—"; });
-      if (!native && !standalone) api("/api/connect").then(renderConnect).catch(() => {});
+      if (!native && !phone) api("/api/connect").then(renderConnect).catch(() => {});
     } catch { $("#s-status").textContent = "连不上电脑端"; }
     $("#s-server").value = server() || (native ? location.origin : DEFAULT_SERVER);
     $("#server-section").classList.toggle("hidden", !native);
@@ -944,15 +967,38 @@
       : "还在了解你：多刷几篇，看得久的、点开图或精读的会被记住") +
       `<br>你平时每篇看 ${esc(String(r.median_dwell))} 秒；快速划过的会少推`;
   }
-    function renderCats() {
-    $("#s-cats").innerHTML = cats.map((c, i) => `<span class="chip">${esc(c)}<button data-i="${i}" aria-label="删除 ${esc(c)}">×</button></span>`).join("");
+  const CAT_NAMES = Object.fromEntries((window.ARXIV_CATS || []).flatMap((g) => g.items.map(([k, , zh]) => [k, zh])));
+  function renderCats() {
+    $("#s-cats").innerHTML = cats.map((c, i) => `<span class="chip"><b>${esc(c)}</b>${CAT_NAMES[c] ? `<span class="cn">${esc(CAT_NAMES[c])}</span>` : ""}<button data-i="${i}" aria-label="删除 ${esc(c)}">×</button></span>`).join("");
   }
+  // all arXiv categories by field, searchable in Chinese, English or by code
+  function openCatPicker() {
+    openSheet(`<h3>选择 arXiv 类目</h3>
+      <p class="hint">勾选想看的领域，点「完成」后再点论文库里的「保存」开始同步。类目越多，同步越慢、占用空间越大；常用的放在每组前面。</p>
+      <input id="cp-q" placeholder="搜索：机器人 / robotics / cs.RO" autocomplete="off">
+      <div id="cp-list" class="cat-picker"></div>
+      <div class="cp-done"><span id="cp-n" class="muted"></span><button class="btn" id="cp-ok">完成</button></div>`);
+    const list = $("#cp-list");
+    const draw = () => {
+      const q = $("#cp-q").value.trim().toLowerCase();
+      list.innerHTML = (window.ARXIV_CATS || []).map((g) => {
+        const items = g.items.filter(([k, en, zh]) => !q || k.toLowerCase().includes(q) || en.toLowerCase().includes(q) || zh.includes(q));
+        return items.length ? `<section><h4>${esc(g.zh)}<span>${esc(g.en)}</span></h4>${items.map(([k, en, zh]) =>
+          `<label class="cp-item"><input type="checkbox" value="${esc(k)}" ${cats.includes(k) ? "checked" : ""}><code>${esc(k)}</code><span class="zh">${esc(zh)}</span><span class="en">${esc(en)}</span></label>`).join("")}</section>` : "";
+      }).join("") || `<p class="empty">没有匹配的类目</p>`;
+      $("#cp-n").textContent = `已选 ${cats.length} 个`;
+    };
+    draw();
+    $("#cp-q").addEventListener("input", draw);
+    list.addEventListener("change", (e) => {
+      const k = e.target.value; if (!k) return;
+      if (e.target.checked) { if (!cats.includes(k)) cats.push(k); } else cats = cats.filter((x) => x !== k);
+      $("#cp-n").textContent = `已选 ${cats.length} 个`; renderCats();
+    });
+    $("#cp-ok").addEventListener("click", () => { closeSheet(); renderCats(); toast("记得点「保存」开始同步"); });
+  }
+  $("#s-cat-pick").addEventListener("click", openCatPicker);
   $("#s-cats").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { cats.splice(+b.dataset.i, 1); renderCats(); } });
-  $("#s-cat-add").addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
-    const v = e.target.value.trim(); if (v && !cats.includes(v)) cats.push(v);
-    e.target.value = ""; renderCats();
-  });
   $("#s-save-profile").addEventListener("click", async () => {
     await api("/api/profile", { method: "PUT", body: { topic: $("#s-topic").value, keywords: $("#s-keywords").value, prefs: readPrefs($("#prefs")) } });
     toast("已更新");
@@ -986,7 +1032,32 @@
     if (v === "library") loadLibrary();
     if (v === "settings") loadSettings();
   }
-  $(".tabbar").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) showView(b.dataset.view); });
+  $(".tabbar").addEventListener("click", (e) => { const b = e.target.closest("button[data-view]"); if (b) showView(b.dataset.view); });
+  $("#side-connect").addEventListener("click", () => { showView("settings"); setTimeout(() => $("#connect-section").scrollIntoView({ behavior: "smooth" }), 300); });
+  if (native || phone) $("#side-connect").classList.add("hidden");
+
+  // keyboard (computer): up/down page through papers, letters act on the current one
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
+    if (!viewer.classList.contains("hidden") || !$("#sheet").classList.contains("hidden")) {
+      if (e.key === "Escape") { viewer.classList.add("hidden"); closeSheet(); }
+      return;
+    }
+    if (!$("#view-feed").classList.contains("active")) return;
+    const h = feedEl.clientHeight; if (!h) return;
+    const i = Math.round(feedEl.scrollTop / h);
+    const go = (d) => { e.preventDefault(); feedEl.scrollTo({ top: Math.max(0, i + d) * h, behavior: reduceMotion ? "auto" : "smooth" }); };
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === "ArrowDown" || k === "PageDown" || k === "j" || (k === " " && !e.shiftKey)) return go(1);
+    if (k === "ArrowUp" || k === "PageUp" || k === "k" || (k === " " && e.shiftKey)) return go(-1);
+    if (k === "r") { e.preventDefault(); $("#btn-refresh").click(); return; }
+    const el = $$(".card", feedEl)[i]; if (!el || el.classList.contains("skeleton")) return;
+    const c = state.cards.find((x) => x.id === el.dataset.id); if (!c) return;
+    const acts = { l: "like", s: "save", n: "note", p: "pdf", x: "hide" };
+    if (acts[k]) { e.preventDefault(); act(acts[k], c, $(`.actions [data-act="${acts[k]}"]`, el), el); }
+    else if (k === "Enter") { e.preventDefault(); engage(c, "read"); openDetail(c); }
+  });
   if (plug("App")) plug("App").addListener("backButton", () => {
     if (!viewer.classList.contains("hidden")) viewer.classList.add("hidden");
     else if (!$("#sheet").classList.contains("hidden")) closeSheet();

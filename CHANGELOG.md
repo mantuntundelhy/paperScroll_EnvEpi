@@ -7,6 +7,14 @@ PaperScroll is actively maintained; this file lists user-visible changes. Dates 
 - Desktop app has its own window (pywebview + the WebView2 component built into Windows) instead of an Edge app
   window: own taskbar icon, storage separate from the browser, closing the window keeps PaperScroll in the tray,
   starting it again brings the window back, exports open a Save dialog.
+- Wide-screen layout (≥ 1024 px: desktop app, browser on a computer): sidebar instead of the bottom tab bar, each
+  paper as a spread (headline across; figure with the rest of the abstract | problem / method / result, authors and
+  links; very wide figures span the spread), actions on the right edge, reading drawer from the right, settings in
+  two columns, keyboard shortcuts (↑/↓, L, S, N, Enter, P, X, R). Phones keep the old layout.
+- Category picker: all 155 arXiv categories by field with Chinese and English names, searchable; chips show the
+  Chinese name (`web/categories.js`).
+- Settings → 手机连接 was hidden in the desktop app's window (it counted as an installed web app); it now shows on
+  every computer and only hides on phones and tablets.
 
 ## 0.3.0 — 2026-11-28
 

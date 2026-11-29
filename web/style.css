@@ -389,3 +389,130 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     box-shadow: 0 0 0 1px var(--rule), 0 20px 60px rgba(0,0,0,.12); }
 }
 @media (min-width: 720px) and (min-height: 900px) { :root { font-size: 17px; } }
+
+/* ---------------------------------------------------------------- sidebar extras (only shown on wide screens) */
+.side-brand, .side-foot, .tabbar svg { display: none; }
+
+/* category chips and picker */
+.chip b { font-weight: 500; }
+.chip .cn { font-family: var(--sans); font-size: 12.5px; color: var(--ink-2); margin-left: 6px; }
+#s-cat-pick { align-self: flex-start; }
+.cat-picker { margin: 12px 0 70px; }
+.cat-picker section { margin-bottom: 14px; }
+.cat-picker h4 { position: sticky; top: -6px; z-index: 1; margin: 0; padding: 8px 0 6px; background: var(--paper); font-family: var(--serif);
+  font-size: 19px; font-weight: 600; border-bottom: 1.5px solid var(--ink); }
+.cat-picker h4 span { font-family: var(--mono); font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: .04em; margin-left: 10px; }
+.cp-item { display: grid; grid-template-columns: 22px 132px 1fr; gap: 2px 10px; align-items: baseline; padding: 9px 2px;
+  border-bottom: 1px solid var(--rule); cursor: pointer; }
+.cp-item input { width: 16px; height: 16px; margin: 0; accent-color: var(--red); align-self: center; }
+.cp-item code { font-family: var(--mono); font-size: 12px; color: var(--ink); overflow-wrap: anywhere; }
+.cp-item .zh { font-size: 15px; color: var(--ink); }
+.cp-item .en { grid-column: 3; font-size: 12px; color: var(--muted); }
+.cp-item:hover { background: var(--paper-2); }
+.cp-done { position: sticky; bottom: calc(-26px - var(--safe-b)); display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 0 calc(14px + var(--safe-b)); background: var(--paper); border-top: 1.5px solid var(--ink); }
+.cp-done .muted { color: var(--muted); font-size: 13px; }
+
+/* ================================================================ wide screens: desktop app / computer browser
+   left sidebar instead of the bottom tab bar, each paper as a two-page spread (figure | text) with the actions on
+   the right edge, reading drawer from the right, settings in two columns */
+@media (min-width: 1024px) {
+  :root { --tabbar: 0px; --side: 236px; --fs: 17px; }
+  body { background: var(--paper); }
+  #app { left: 0; right: 0; width: auto; transform: none; box-shadow: none; background: var(--paper); }
+  .view { inset: 0 0 0 var(--side); }
+
+  .tabbar { top: 0; bottom: 0; right: auto; width: var(--side); height: auto; padding: 28px 16px 20px; flex-direction: column; gap: 2px;
+    border-top: 0; border-right: 1.5px solid var(--ink); background: var(--paper-2); }
+  .side-brand { display: block; font-family: var(--serif); font-size: 27px; letter-spacing: -.01em; line-height: 1; padding: 0 12px 26px; }
+  .tabbar > button { flex: none; display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 4px; font-size: 15.5px;
+    text-align: left; color: var(--ink-2); transition: background .15s; }
+  .tabbar > button span { padding: 0; }
+  .tabbar button.on span::after { display: none; }
+  .tabbar > button:hover { background: var(--paper-3); }
+  .tabbar > button.on { background: var(--paper); color: var(--ink); box-shadow: inset 3px 0 0 var(--red); }
+  .tabbar svg { display: block; width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6;
+    stroke-linecap: round; stroke-linejoin: round; }
+  .side-foot { display: flex; flex-direction: column; gap: 16px; margin-top: auto; }
+  .side-connect { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--ink); border-radius: 4px;
+    font-size: 14.5px; color: var(--ink); }
+  .side-connect:hover { background: var(--paper); }
+  .side-keys { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; margin: 0; padding: 0 12px; font-size: 12px; color: var(--muted); }
+  .side-keys dt { font-family: var(--mono); font-size: 11px; color: var(--ink-2); border: 1px solid var(--rule); border-radius: 3px;
+    padding: 0 5px; text-align: center; background: var(--paper); }
+  .side-keys dd { margin: 0; }
+
+  /* masthead: the brand is in the sidebar */
+  .masthead { background: none; padding-right: 22px; }
+  .mast-title { visibility: hidden; }
+  .icon-btn:hover { background: var(--paper-2); }
+
+  /* the paper spread */
+  .card { flex-direction: row; gap: 26px; padding: calc(var(--mast) + 10px) max(44px, calc((100% - 1340px) / 2)) 30px; }
+  .card + .card { border-top: 0; }
+  .card-body.wide { gap: 16px; }
+  .headline { flex: none; display: flex; flex-direction: column; gap: 10px; max-width: 1040px; }
+  .headline h2 { -webkit-line-clamp: 3; font-size: calc(var(--fs) * 2.15); line-height: 1.04; }
+  .spread { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); gap: 40px;
+    padding-top: 4px; }
+  .spread.nofig { grid-template-columns: minmax(0, 860px); }
+  .col-fig { min-height: 0; overflow: hidden; position: relative; display: flex; flex-direction: column; gap: 16px; }
+  .col-fig .plate { margin: 0; }
+  .col-fig .rest { border-top: 0; padding-top: 0; columns: 1; }
+  .col-text .meta { padding-top: 12px; border-top: 1px solid var(--rule); }
+  .col-text .meta .byline { white-space: normal; }
+  .wide .g-row { font-size: calc(var(--fs) * 1.1); line-height: 1.52; }
+  /* panorama figure: across the spread, then rest of the abstract | problem/method/result */
+  .spread.pano { grid-template-rows: auto minmax(0, 1fr); row-gap: 22px; }
+  .spread.pano .col-fig { display: contents; }
+  .spread.pano .plate { grid-column: 1 / -1; grid-row: 1; }
+  .spread.pano .rest { grid-column: 1; grid-row: 2; align-self: start; }
+  .spread.pano .col-text { grid-column: 2; grid-row: 2; }
+  .spread.pano:not(:has(.rest)) .col-text { grid-column: 1 / -1; max-width: 900px; }
+  .col-text { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+  .card h2 { font-size: calc(var(--fs) * 1.95); line-height: 1.06; -webkit-line-clamp: 4; }
+  .g-row, .tldr { line-height: 1.5; }
+  .glance { gap: 10px; }
+  .kick .name { font-size: 19px; }
+  .meta .byline { font-size: 14.5px; }
+  .plate.crop .plate-frame::after { content: "点图看全图"; }
+
+  .actions { flex: none; width: 78px; flex-direction: column; justify-content: flex-start; gap: 4px; margin: 0;
+    border-top: 0; border-left: 1.5px solid var(--ink); padding: 4px 0 0 12px; }
+  .actions button { flex: none; min-height: 64px; }
+  .actions button:hover { background: var(--paper-2); }
+  .actions button:hover svg { transform: scale(1.08); }
+  .actions svg { width: 25px; height: 25px; }
+  .actions span { font-size: 11.5px; }
+  .swipe-hint { bottom: 6px; }
+
+  .ptr { display: none; }
+  .update-bar, .offline-bar { top: calc(var(--mast) + 4px); }
+
+  /* pages */
+  .page-head { padding: 34px max(44px, calc((100% - 1100px) / 2)) 0; }
+  .page-head h1 { font-size: 46px; }
+  .export-bar { padding: 16px max(44px, calc((100% - 1100px) / 2)) 6px; }
+  .export-bar select { flex: none; width: 160px; }
+  .lib-list { padding: 4px max(44px, calc((100% - 1100px) / 2)) 40px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 44px; align-content: start; }
+  .lib-item:hover .t { color: var(--red); }
+  .settings { padding: 8px max(44px, calc((100% - 1100px) / 2)) 50px; columns: 2; column-gap: 56px; }
+  .settings section { break-inside: avoid; }
+  .settings .colophon { column-span: all; }
+  .btn:hover { filter: brightness(1.12); }
+  .btn.ghost:hover { background: var(--paper-2); filter: none; }
+  .seg button:hover { border-color: var(--ink-2); }
+
+  /* reading drawer from the right instead of a bottom sheet */
+  .sheet-body { left: auto; top: 0; width: min(780px, 62%); max-height: none; border-top: 0; border-left: 1.5px solid var(--ink);
+    padding: 30px 40px 40px; animation: drawer .3s var(--ease); box-shadow: -20px 0 60px rgba(0,0,0,.18); }
+  .sheet-grip { display: none; }
+  .sheet h3 { font-size: 30px; }
+  .cp-done { bottom: -40px; padding-bottom: 20px; }
+
+  .toast { bottom: 28px; }
+  .tr-pop { left: auto; right: 28px; width: 440px; bottom: 28px; }
+  .onboard-box { max-width: 680px; padding-top: 70px; }
+  .ob-title { font-size: 56px; }
+}
+@keyframes drawer { from { transform: translateX(30%); opacity: 0; } }
