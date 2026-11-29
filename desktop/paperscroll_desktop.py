@@ -26,6 +26,12 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
+import multiprocessing
+
+# the PDF renderer runs in a helper process (server/paperscroll/figures.py); in the frozen app that process is this
+# exe started again, and freeze_support() turns it into the worker before anything else happens
+multiprocessing.freeze_support()
+
 APP = "PaperScroll"
 if sys.platform.startswith("linux"):
     os.environ.setdefault("PYSTRAY_BACKEND", "xorg")

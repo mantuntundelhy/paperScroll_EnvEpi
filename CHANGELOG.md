@@ -2,6 +2,14 @@
 
 PaperScroll is actively maintained; this file lists user-visible changes. Dates are UTC+8.
 
+## 0.3.4 — 2026-11-29
+
+- Fix (crash): the desktop app could close by itself shortly after opening the feed. Papers without a figure get
+  their PDF's first page rendered with PDFium, which is not thread-safe; several such cards at once crashed the
+  whole app (Windows: `pdfium.dll`, 0xc0000409). Rendering now runs one at a time in a helper process, so even a
+  broken PDF only loses that picture. Papers whose PDF cannot be rendered are remembered instead of being
+  downloaded again on every view. (Introduced in 0.3.1.)
+
 ## 0.3.3 — 2026-11-29
 
 - Fix: with a large library (tens of thousands of papers) the desktop app could quit at start with "server did not

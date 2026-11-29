@@ -7,6 +7,7 @@ import io
 import json
 import logging
 import re
+import threading
 from html.parser import HTMLParser
 from urllib.parse import urljoin
 
@@ -147,29 +148,66 @@ def _render_first_page(data: bytes) -> bytes | None:
         return None
 
 
+_POOL = None
+_POOL_LOCK = threading.Lock()
+
+
+def _render_isolated(data: bytes) -> bytes | None:
+    """Render in a separate process, one PDF at a time. PDFium is not thread-safe (two renders at once crashed the
+    whole app), and a broken PDF can crash it too: then only the helper process dies and the picture is skipped."""
+    global _POOL
+    from concurrent.futures import ProcessPoolExecutor
+    from concurrent.futures.process import BrokenProcessPool
+    with _POOL_LOCK:
+        try:
+            if _POOL is None:
+                _POOL = ProcessPoolExecutor(max_workers=1)
+            return _POOL.submit(_render_first_page, data).result(timeout=90)
+        except BrokenProcessPool:
+            log.warning("PDF renderer crashed; picture skipped")
+            _POOL = None
+            return None
+        except Exception as ex:
+            log.info("pdf render skipped: %r", ex)
+            return None
+
+
 async def _pdf_cover(pid: str) -> bytes | None:
+    """JPEG of the PDF's first page; b"" when there will never be one (no PDF, not a PDF, too large, unrenderable),
+    None when it may work later (network)."""
     async with httpx.AsyncClient(headers={"User-Agent": UA}, follow_redirects=True) as client:
         try:
             r = await client.get(f"https://arxiv.org/pdf/{pid}", timeout=45)
-            r.raise_for_status()
         except Exception as ex:
             log.info("pdf fetch failed %s: %r", pid, ex)
             return None
-    if not r.content.startswith(b"%PDF") or len(r.content) > PDF_MAX:
+    if r.status_code in (403, 404, 410):
+        return b""
+    if r.status_code != 200:
         return None
-    return await asyncio.to_thread(_render_first_page, r.content)
+    if not r.content.startswith(b"%PDF") or len(r.content) > PDF_MAX:
+        return b""
+    return await asyncio.to_thread(_render_isolated, r.content) or b""
 
 
 async def image_bytes(pid: str) -> bytes | None:
     """Return a phone-sized JPEG of the key figure (or of the PDF's first page), cached on disk."""
     config.FIG_DIR.mkdir(parents=True, exist_ok=True)
     path = config.FIG_DIR / f"{_safe(pid)}.jpg"
+    none = path.with_suffix(".none")   # no picture could be made: do not download the PDF again on every view
     if path.exists():
         return path.read_bytes()
-    data = await _figure(pid) or await _pdf_cover(pid)
+    if none.exists():
+        return None
+    data = await _figure(pid)
+    if not data:
+        data = await _pdf_cover(pid)
     if data:
         path.write_bytes(data)
-    return data
+        return data
+    if data == b"":
+        none.touch()
+    return None
 
 
 async def _figure(pid: str) -> bytes | None:
