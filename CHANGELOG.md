@@ -2,6 +2,12 @@
 
 PaperScroll is actively maintained; this file lists user-visible changes. Dates are UTC+8.
 
+## 0.3.1 — 2026-11-29
+
+- Desktop app has its own window (pywebview + the WebView2 component built into Windows) instead of an Edge app
+  window: own taskbar icon, storage separate from the browser, closing the window keeps PaperScroll in the tray,
+  starting it again brings the window back, exports open a Save dialog.
+
 ## 0.3.0 — 2026-11-28
 
 - **Windows desktop app** (0.3.0, `desktop/`): one installer (`PaperScroll-Setup-<version>.exe`, per-user, no

@@ -1,4 +1,4 @@
-# PyInstaller build of the PaperScroll desktop app (one folder, no console). Used by build-windows.ps1 / build.sh.
+# PyInstaller build of the PaperScroll desktop app (one folder, no console, own window via pywebview). Used by build-windows.ps1 / build.sh.
 import sys
 from pathlib import Path
 
@@ -16,6 +16,10 @@ datas += collect_data_files("fastembed")
 hidden = (collect_submodules("paperscroll") + collect_submodules("uvicorn") + collect_submodules("zeroconf")
           + ["pystray._win32" if sys.platform == "win32" else "pystray._darwin" if sys.platform == "darwin"
              else "pystray._appindicator"])
+# the app window (pywebview; pyinstaller-hooks-contrib collects its WebView2 / pythonnet files)
+_engines = {"win32": ("winforms", "edgechromium", "mshtml"), "darwin": ("cocoa",)}.get(sys.platform, ("gtk", "qt"))
+hidden += collect_submodules("webview", filter=lambda n: not n.startswith("webview.platforms.")
+                             or n.split(".")[2] in _engines) + (["clr"] if sys.platform == "win32" else [])
 
 a = Analysis(
     [str(HERE / "paperscroll_desktop.py")],
@@ -49,4 +53,4 @@ coll = COLLECT(exe, a.binaries, a.datas, name="PaperScroll", upx=False)
 
 if sys.platform == "darwin":
     app = BUNDLE(coll, name="PaperScroll.app", icon=None, bundle_identifier="org.kunyu.paperscroll",
-                 info_plist={"LSUIElement": True, "CFBundleShortVersionString": "0.3.0"})
+                 info_plist={"LSUIElement": True, "CFBundleShortVersionString": "0.3.1"})

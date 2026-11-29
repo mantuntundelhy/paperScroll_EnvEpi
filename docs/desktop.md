@@ -9,12 +9,13 @@ PaperScroll server in the background, keeps your library on your computer and le
 2. Run it. No administrator rights are needed; it installs for your user only.
    Windows SmartScreen may say *"Windows protected your PC"* because the installer is not code-signed:
    click **More info → Run anyway**.
-3. PaperScroll opens in its own window. Write one sentence about your research and start scrolling. The first
+3. PaperScroll opens in its own window (its own icon in the taskbar; nothing to do with your web browser). Write one sentence about your research and start scrolling. The first
    sync downloads recent papers and the embedding model (~120 MB) in the background.
 4. When Windows asks whether PaperScroll may use the network, click **Allow** — this lets your phone on the same
    Wi-Fi reach it.
 
-PaperScroll then lives in the tray (the icon near the clock):
+Closing the window does not quit PaperScroll: it keeps running in the tray (the icon near the clock), so the phone
+can still connect and papers keep syncing. Use the tray menu to open it again or to quit:
 
 | Menu | |
 |---|---|
@@ -57,7 +58,7 @@ published yet. Until then, run it from source:
 ```bash
 git clone https://github.com/yanggoumao2/paperscroll && cd paperscroll
 uv venv desktop/.venv --python 3.12
-uv pip install --python desktop/.venv/bin/python -r server/pyproject.toml pystray pillow
+uv pip install --python desktop/.venv/bin/python -r server/pyproject.toml pystray pillow pywebview
 desktop/.venv/bin/python desktop/paperscroll_desktop.py
 ```
 
@@ -78,6 +79,8 @@ Android app straight from the computer.
   `%APPDATA%\PaperScroll` (`~/Library/Application Support/PaperScroll`, `~/.local/share/paperscroll`).
 - It listens on all network interfaces (port 8765, or the next free one) and announces itself on the local network
   (mDNS `_paperscroll._tcp`). Every request needs the access token from pairing (`server/paperscroll/auth.py`).
-- The window is a Microsoft Edge / Chrome *app window* (no tabs or address bar); without either, the default
-  browser opens.
-- Starting a second time only opens the window of the running instance.
+- The window is a native window with an embedded web view ([pywebview](https://pywebview.flowrl.com): the
+  WebView2 component that ships with Windows 10/11, WKWebView on macOS). It keeps its own storage, separate from
+  any browser. If no web view is available (very old Windows without WebView2), it falls back to an Edge/Chrome
+  app window or the default browser.
+- Starting a second time brings up the window of the running instance.

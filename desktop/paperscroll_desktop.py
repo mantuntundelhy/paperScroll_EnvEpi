@@ -1,7 +1,8 @@
 """PaperScroll desktop app.
 
-Runs the PaperScroll server in the background, shows an icon in the system tray and opens the interface in its
-own window (Edge/Chrome "app" window, or the default browser). Everything a user would otherwise set up by hand
+Runs the PaperScroll server in the background, shows an icon in the system tray and shows the interface in its own
+window (pywebview: WebView2 on Windows, WKWebView on macOS). Without a usable web view it falls back to an
+Edge/Chrome "app" window or the default browser. Everything a user would otherwise set up by hand
 is done here: the data folder, listening on the local network, pairing, Tailscale forwarding, start at login.
 
     PaperScroll.exe                 start (or, if already running, just open the window)
@@ -126,7 +127,7 @@ def local_url(port: int, frag: str = "") -> str:
 
 
 def _browser_app() -> list[str] | None:
-    """A Chromium browser that can open a page as a plain app window."""
+    """A Chromium browser that can open a page as a plain app window (fallback only)."""
     if sys.platform == "win32":
         for root in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
             for rel in (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe"):
@@ -145,7 +146,7 @@ def _browser_app() -> list[str] | None:
     return None
 
 
-def open_window(port: int, frag: str = "") -> None:
+def open_in_browser(port: int, frag: str = "") -> None:
     url = local_url(port, frag)
     exe = _browser_app()
     if exe:
@@ -155,6 +156,123 @@ def open_window(port: int, frag: str = "") -> None:
         except OSError:
             pass
     webbrowser.open(url)
+
+
+def webview_available() -> bool:
+    """pywebview with a modern engine (WebView2 on Windows). PAPERSCROLL_BROWSER_WINDOW=1 forces the fallback."""
+    if os.environ.get("PAPERSCROLL_BROWSER_WINDOW") == "1":
+        return False
+    try:
+        import webview  # noqa: F401
+        if sys.platform == "win32":
+            from webview.platforms.winforms import _is_chromium
+            if not _is_chromium():
+                log.warning("WebView2 runtime not found; using a browser window")
+                return False
+        return True
+    except Exception:
+        log.exception("pywebview unavailable; using a browser window")
+        return False
+
+
+class DesktopApi:
+    """Called from the page as window.pywebview.api.* (web/app.js)."""
+
+    def __init__(self):
+        self._window = None   # underscore: pywebview does not expose it to the page
+
+    def save_file(self, name: str, text: str) -> bool:
+        import webview
+        r = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=name)
+        if not r:
+            return False
+        path = r if isinstance(r, str) else r[0]
+        Path(path).write_text(text, encoding="utf-8")
+        return True
+
+    def open_url(self, url: str) -> None:
+        if str(url).startswith(("http://", "https://")):
+            webbrowser.open(url)
+
+
+class NativeWindow:
+    """One window for the whole run. Closing it only hides it; the tray's 退出 really quits."""
+
+    def __init__(self, port: int, background: bool):
+        import webview
+        self.port, self.quitting, self.hinted, self.minimized = port, False, False, False
+        self.on_hide = None
+        self.api = DesktopApi()
+        self.win = webview.create_window(APP, local_url(port), js_api=self.api, width=1180, height=900,
+                                         min_size=(420, 560), hidden=background, background_color="#F2EDE3",
+                                         text_select=True)
+        self.api._window = self.win
+        self.win.events.closing += self._closing
+        self.win.events.minimized += lambda: setattr(self, "minimized", True)
+        self.win.events.restored += lambda: setattr(self, "minimized", False)
+        self.win.events.maximized += lambda: setattr(self, "minimized", False)
+
+    def _closing(self):
+        if self.quitting:
+            return True
+        threading.Thread(target=self.win.hide, daemon=True).start()
+        if not self.hinted and self.on_hide:
+            self.hinted = True
+            self.on_hide()
+        return False
+
+    def show(self, frag: str = "") -> None:
+        if frag:
+            self.win.load_url(local_url(self.port, frag))
+        self.win.show()
+        if self.minimized:
+            self.win.restore()
+
+    def quit(self) -> None:
+        self.quitting = True
+        self.win.destroy()
+
+    def run(self) -> None:
+        import webview
+        webview.settings["ALLOW_DOWNLOADS"] = True
+        webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+        ico = BASE / "desktop" / ("icon.ico" if sys.platform == "win32" else "icon.png")
+        webview.start(private_mode=False, storage_path=str(config.DATA / "webview"),
+                      icon=str(ico) if ico.exists() else None)
+
+
+SHOW_ROUTE = "/api/desktop/show"
+
+
+def add_show_route(app, handler) -> None:
+    """A second launch asks the running instance to show its window (token required, like every API call)."""
+    from starlette.responses import JSONResponse
+    from starlette.routing import Route
+
+    async def show(request):   # plain Starlette route: no FastAPI annotations to resolve
+        try:
+            frag = (await request.json()).get("frag", "")
+        except Exception:
+            frag = ""
+        threading.Thread(target=handler, args=(frag,), daemon=True).start()
+        return JSONResponse({"ok": True})
+    app.router.routes.insert(0, Route(SHOW_ROUTE, show, methods=["POST"]))   # before the static mount at "/"
+
+
+def ask_running_to_show(port: int) -> bool:
+    if sys.platform == "win32":   # this launch came from the user, so it may hand the foreground to the running one
+        try:
+            import ctypes
+            ctypes.windll.user32.AllowSetForegroundWindow(-1)   # ASFW_ANY
+        except Exception:
+            pass
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}{SHOW_ROUTE}", data=b"{}", method="POST",
+                                     headers={auth.HEADER: auth.token(), "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=3) as r:
+            return r.status == 200
+    except Exception:
+        return False
 
 
 # ------------------------------------------------------------------ start at login
@@ -240,7 +358,8 @@ def _icon_image():
     return Image.new("RGB", (64, 64), (194, 59, 34))
 
 
-def run_tray(port: int, server) -> None:
+def make_tray(show, quit_):
+    """show(frag) opens the window (frag '#connect' for pairing); quit_() ends the app."""
     import pystray
     from pystray import Menu, MenuItem as Item
     update = {"tag": None}
@@ -249,10 +368,6 @@ def run_tray(port: int, server) -> None:
         from paperscroll import jobs
         jobs.trigger()
         icon.notify("开始同步论文", APP)
-
-    def quit_(_icon=None, _item=None):
-        server.should_exit = True
-        icon.stop()
 
     def toggle_autostart(_icon, _item):
         set_autostart(not autostart_enabled())
@@ -264,8 +379,8 @@ def run_tray(port: int, server) -> None:
             subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(config.DATA)])
 
     menu = Menu(
-        Item("打开 PaperScroll", lambda: open_window(port), default=True),
-        Item("连接手机…", lambda: open_window(port, "#connect")),
+        Item("打开 PaperScroll", lambda: show(""), default=True),
+        Item("连接手机…", lambda: show("#connect")),
         Item("立即同步论文", sync),
         Menu.SEPARATOR,
         Item("开机时自动启动", toggle_autostart, checked=lambda _i: autostart_enabled()),
@@ -273,7 +388,7 @@ def run_tray(port: int, server) -> None:
         Item(lambda _i: f"有新版本 {update['tag']}，去下载" if update["tag"] else f"版本 {__version__}",
              lambda: webbrowser.open(RELEASES), enabled=lambda _i: bool(update["tag"])),
         Menu.SEPARATOR,
-        Item("退出", quit_),
+        Item("退出", lambda: quit_()),
     )
     icon = pystray.Icon(APP, _icon_image(), f"{APP} · 运行中", menu)
 
@@ -283,7 +398,7 @@ def run_tray(port: int, server) -> None:
             icon.update_menu()
             icon.notify(f"PaperScroll {update['tag']} 已发布，点托盘菜单去下载", APP)
     threading.Thread(target=later, daemon=True).start()
-    icon.run()
+    return icon
 
 
 # ------------------------------------------------------------------ main
@@ -292,24 +407,49 @@ def main() -> None:
     background = "--background" in sys.argv
     cfg = first_run_config()
     port = int(cfg.get("port", 8765))
-    other = ping(port)
-    if other:   # already running: this launch only opens the window
-        if not background:
-            open_window(port)
+    if ping(port):   # already running: this launch only brings up its window
+        if not background and not ask_running_to_show(port):
+            open_in_browser(port)
         return
     port = pick_port(cfg)
-    log.info("PaperScroll desktop %s starting on %s:%s, data %s", __version__, cfg["host"], port, config.DATA)
+    native = webview_available()
+    log.info("PaperScroll desktop %s starting on %s:%s, data %s, window: %s", __version__, cfg["host"], port,
+             config.DATA, "webview" if native else "browser")
+
+    from paperscroll.main import app
+    window = NativeWindow(port, background) if native else None
+    show = window.show if window else (lambda frag="": open_in_browser(port, frag))
+    add_show_route(app, show)
+
     server, thread = start_server(cfg, port)
     if not server.started:
         log.error("server did not start")
         return
-    if not background:
-        open_window(port)
-    try:
-        run_tray(port, server)
-    except Exception:   # no tray available (some Linux desktops): keep serving until killed
-        log.exception("tray unavailable")
-        thread.join()
+
+    if window:
+        def quit_():
+            icon.stop()
+            window.quit()
+        icon = make_tray(show, quit_)
+        window.on_hide = lambda: icon.notify("PaperScroll 还在后台运行，手机可以继续连接。从右下角托盘图标打开或退出。", APP)
+        try:
+            icon.run_detached()
+        except Exception:
+            log.exception("tray unavailable")
+        window.run()   # blocks until the window is destroyed (tray → 退出)
+    else:
+        if not background:
+            open_in_browser(port)
+
+        def quit_():
+            server.should_exit = True
+            icon.stop()
+        icon = make_tray(show, quit_)
+        try:
+            icon.run()
+        except Exception:   # no tray available (some Linux desktops): keep serving until killed
+            log.exception("tray unavailable")
+            thread.join()
     server.should_exit = True
     thread.join(timeout=10)
 

@@ -795,6 +795,7 @@
 
   function openUrl(u) {
     if (plug("Browser")) plug("Browser").open({ url: u });
+    else if (window.pywebview && window.pywebview.api && window.pywebview.api.open_url) window.pywebview.api.open_url(u);
     else window.open(u, "_blank", "noopener");
   }
 
@@ -852,6 +853,8 @@
       if (native && plug("Filesystem") && plug("Share")) {
         const w = await plug("Filesystem").writeFile({ path: name, data: text, directory: "CACHE", encoding: "utf8" });
         await plug("Share").share({ title: name, files: [w.uri], dialogTitle: "导出到…" });
+      } else if (window.pywebview && window.pywebview.api && window.pywebview.api.save_file) {   // desktop app window
+        if (await window.pywebview.api.save_file(name, text)) toast("已保存");
       } else {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));

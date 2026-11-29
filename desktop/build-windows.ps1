@@ -16,7 +16,7 @@ Write-Host "PaperScroll desktop $Version"
 # 1. build environment (separate from server\.venv)
 $Py = "$Desk\.venv\Scripts\python.exe"
 if (-not (Test-Path $Py)) { uv venv "$Desk\.venv" --python 3.12 }
-uv pip install --python $Py -r server\pyproject.toml "pystray>=0.19" "pillow>=10" "pyinstaller>=6.10"
+uv pip install --python $Py -r server\pyproject.toml "pystray>=0.19" "pillow>=10" "pywebview>=5.3" "pyinstaller>=6.10"
 if ($LASTEXITCODE) { throw "pip install failed" }
 
 # 2. the APK, if one was built, ships inside so phones can download it from the computer
