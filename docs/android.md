@@ -29,7 +29,9 @@ On the computer: PaperScroll tray icon → **连接手机…** (or *Settings →
 - **By address**: *手动输入电脑地址*, e.g. `192.168.1.23` or a Tailscale `100.x.y.z`, then the 6-digit code.
 
 The app stores every address the computer reported (Wi-Fi, Tailscale) and on each start uses the first one that
-answers, so the same pairing works at home and, with Tailscale, away from home. To pair again or switch computers:
+answers, so the same pairing works at home and, with Tailscale, away from home (set it up on the computer under
+*Settings → 手机连接 → 在外面也能用*, install Tailscale on the phone from Google Play or the
+[official APK](https://pkgs.tailscale.com/stable/#android), sign in with the same account and scan again). To pair again or switch computers:
 *Settings → 连接 → 重新配对*, or the button on the offline page.
 
 ## 3. Build it yourself (optional)

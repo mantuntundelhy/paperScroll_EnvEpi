@@ -36,7 +36,7 @@ https://github.com/user-attachments/assets/83b980bd-9705-48e1-a686-40216ee145d5
 
 PaperScroll is **inspired by [PaperDance](https://paperdance.org)** (纸上跳舞), which showed how pleasant it is to
 browse new papers as a swipeable feed. We built PaperScroll as an open-source, self-hosted take on that idea:
-it runs entirely on your own computer, comes with a native Android app and an iPhone/iPad home-screen app, and adds a few things of its own
+it runs entirely on your own computer (desktop app for Windows, Linux and macOS), comes with an Android app and an iPhone/iPad home-screen app, and adds a few things of its own
 (problem / method / result at a glance, venue levels, local recommendations that learn from you).
 
 
@@ -46,46 +46,58 @@ state the **problem**, the **method** and the **result**, so you can decide in a
 deserves a closer read. Your likes, saves and skips quietly steer what comes next.
 
 Everything runs on a computer you own. There is no account, no cloud service and no LLM bill: papers come
-straight from arXiv, embeddings are computed locally on the CPU, and the phone talks to your computer
-over your private network (e.g. [Tailscale](https://tailscale.com)).
+straight from arXiv, embeddings are computed locally on the CPU, and the phone talks to your computer over
+your Wi-Fi at home and over [Tailscale](https://tailscale.com) (a private network between your own devices) elsewhere.
 
 ## Features
 
 **Reading**
-- Full-screen cards, one paper per swipe; pull down or tap ↻ for a fresh batch.
+- One paper per screen; swipe (or mouse wheel / ↑↓ on a computer); pull down or tap ↻ for a fresh batch.
 - *At a glance*: the problem / method / result sentences picked out of the abstract (verbatim, never invented),
   with numbers such as `+12.3%` or `2.5×` highlighted.
-- The paper's key figure from the official arXiv HTML version; tap for a full-screen, zoomable view.
+- Every paper has a picture: the key figure from the official arXiv HTML version, or the first page of the PDF when
+  there is none; tap for a full-screen, zoomable view.
 - Method name and paper type (benchmark, dataset, survey, real-robot, theory) as a kicker above the title.
-- Venue stamp with its level, e.g. **CVPR 2026 · CCF-A · CORE A\***, from the CCF list and the CORE ranking.
+- Venue stamp with its level, e.g. **CVPR 2026 · CCF-A · CORE A\***, from the CCF list and the CORE ranking
+  (computer science only).
 - Citation counts and published venues from [OpenAlex](https://openalex.org) (optionally Semantic Scholar).
 - Links to code and project pages found in the abstract; page and figure counts from the arXiv comment.
-- *Close reading* sheet: the full abstract with each sentence coloured by its role, plus PDF / HTML / arXiv links.
-- Paper and night themes, adjustable font size and density, justified text with proper English hyphenation.
-- The interface is currently in Simplified Chinese (papers are shown in their original English); an English UI is on the roadmap.
+- *Close reading*: the full abstract with each sentence coloured by its role, plus PDF / HTML / arXiv links.
+- On-demand translation with DeepL (free key): a whole card, the close reading, or just the selected text.
+- Paper and night themes, font size, and three densities: 精简 (method only, larger figure), 标准, 详读 (text
+  complete, every author).
+- On a computer each paper is a two-column spread that fills the screen; phones and tablets in portrait get cards.
+- The interface is in Simplified Chinese (papers stay in English); an English UI is on the roadmap.
 
 **Recommending**
-- Describe your research in one sentence; the feed ranks papers by semantic similarity (multilingual
-  MiniLM embeddings), keyword match (SQLite FTS5 / BM25), freshness and venue quality.
-- Learns from you: likes, saves and notes pull the profile towards similar work; "not interested" pushes away.
-- Four knobs: recency, topical strictness, quality (accepted / highly cited) and novelty.
-- Occasional *adjacent-field* cards to keep you from living in a bubble.
+- First run: pick your field (16 presets — AI, robotics, mathematics, physics, statistics, biology, economics, …),
+  then tap suggested topics, write one English sentence, or leave it empty.
+- Ranking by semantic similarity (multilingual MiniLM embeddings), keyword match (SQLite FTS5 / BM25),
+  freshness and venue quality.
+- Learns from likes, saves, notes, opening figures, close reading and links (more like these) and from
+  "not interested" and instant swipes (fewer). **Dwell time is not used** — a screen left on while you are away is
+  not interest. Several interests are tracked separately. Settings → 重置推荐系统 starts over.
+- Four knobs: recency, topical strictness, quality (accepted / highly cited) and novelty; occasional
+  *adjacent-field* cards keep you out of a bubble.
 - Every card says why it was picked ("top 1% match · mentions *diffusion policy*").
 
 **Keeping**
 - Library of liked / saved / noted / hidden papers with margin notes.
-- Export to BibTeX, Markdown, CSV or JSON, straight to the Android share sheet.
-- Not only computer science: the first run asks for your field (16 presets from AI to math, physics, statistics,
-  biology and economics); Settings lists all 155 arXiv categories. Daily background sync of the categories you choose,
-  keeping a rolling window (90 days by default; liked, saved and noted papers are never pruned).
+- Export to BibTeX, Markdown, CSV or JSON.
+- Daily sync of the arXiv categories you choose (all 155, listed with Chinese and English names, select / clear by
+  field), keeping a rolling window (90 days by default; liked, saved and noted papers are never pruned).
 
 **Running**
-- One small Python server (FastAPI + SQLite) on Windows, Linux or macOS; about 0.7 GB on disk for
-  ~50k papers, near-zero CPU when idle.
-- Android app is a thin shell that loads the interface from your server, so UI updates need no reinstall; one
-  APK for everyone — it asks for your server's address on first launch.
-- iPhone and iPad: Safari → *Add to Home Screen* gives the same full-screen app, no App Store needed.
-- Also works in any browser (desktop or mobile) at the server's address.
+- Desktop app for Windows, Linux and macOS: no Python needed, its own window, tray icon, starts at login,
+  updates itself in place (the library is kept).
+- Phones: Android app (pair by QR code); iPhone / iPad via Safari → *Add to Home Screen*, no App Store needed.
+  Both load the interface from your computer, so UI updates need no reinstall.
+- Same Wi-Fi: just works. Away from home: Tailscale, set up step by step in Settings. Only paired devices get in.
+- About 0.6 GB for ~50k papers, near-zero CPU when idle.
+
+<p align="center">
+  <img src="docs/images/desktop.png" width="820" alt="PaperScroll on a computer: figure and the rest of the abstract on the left, problem / method / result on the right">
+</p>
 
 ## Architecture
 
@@ -103,34 +115,58 @@ over your private network (e.g. [Tailscale](https://tailscale.com)).
 |---|---|
 | `server/` | Python backend: ingest, enrichment, ranking, HTTP API ([details](docs/how-it-works.md)) |
 | `web/` | The interface — plain HTML/CSS/JS, no build step, served by the backend |
+| `desktop/` | Desktop app (tray, own window, updates), PyInstaller spec, Windows installer, Linux / macOS build |
 | `app/` | Android shell (Capacitor 7) and build scripts |
-| `data/` | Created at runtime: database, figure cache, model, `config.json`, logs (git-ignored) |
+| data folder | Database, figure cache, model, `config.json`, logs: `%APPDATA%\PaperScroll`, `~/Library/Application Support/PaperScroll`, `~/.local/share/paperscroll` (desktop app) or `data/` (running `server/run.py`) |
 | `docs/` | Guides |
 
 ## Quick start
 
-**1. Computer: install the PaperScroll desktop app** (Windows 10/11)
+### 1. Computer: install PaperScroll
 
-Download `PaperScroll-Setup-<version>.exe` from [Releases](https://github.com/yanggoumao2/paperscroll/releases/latest)
-and run it. No Python, no command line and no administrator rights needed. A window opens: describe your research
-in one English sentence and start scrolling. PaperScroll stays in the tray, starts with Windows and syncs new papers
-twice a day. The first sync downloads papers and the embedding model (~120 MB) in the background; you can use it
-meanwhile. When Windows asks whether PaperScroll may use the network, click **Allow**.
+Download the package for your system from [Releases](https://github.com/yanggoumao2/paperscroll/releases/latest):
 
-> The installer is not code-signed, so SmartScreen may warn: *More info → Run anyway*.
+| System | File | Install |
+|---|---|---|
+| Windows 10 / 11 | `PaperScroll-Setup-<version>.exe` | Run it; no administrator rights. SmartScreen may warn (the installer is not code-signed): *More info → Run anyway*. When Windows asks whether PaperScroll may use the network, click **Allow** |
+| Linux (x86_64) | `PaperScroll-<version>-linux-x86_64.tar.gz` | Unpack and run `./install.sh` (installs for your user, adds a menu entry) |
+| macOS (Apple silicon) | `PaperScroll-<version>-macos.zip` | Unzip, drag PaperScroll to Applications; the first time right-click → *Open* (not notarised) |
 
-**2. Phone: scan to pair**
+> Linux and macOS packages are available from v0.3.1 on, built and start-tested by GitHub Actions; the macOS window
+> and tray have not been tried on a real Mac yet — please report problems.
 
-On the computer, tray icon → **连接手机… (connect phone)** shows a QR code and a 6-digit code.
-- **Android**: scan the QR code with the camera. If the app is missing, the page offers it; then tap *用 App 打开*.
-  Or open the app, pick your computer under *同一个 Wi-Fi 下的电脑* and type the code.
-- **iPhone / iPad**: scan the QR code, open it in Safari, then *Share → Add to Home Screen*.
+Pick your field and topic, and PaperScroll downloads papers and the embedding model (~120 MB) in the background
+(the first library takes 10–30 minutes; you can use it meanwhile). It then stays in the tray, starts at login and
+syncs daily. Closing the window does not quit it; reopen it from the tray icon.
 
-Only paired devices can open your PaperScroll. On the same Wi-Fi it just works. **Away from home**: install
-[Tailscale](https://tailscale.com/download) on the computer and the phone with the same account; the desktop app
-sets up the forwarding itself — scan the code once more. Details: [docs/desktop.md](docs/desktop.md).
+### 2. Phone: scan to pair
 
-Linux (x86_64) and macOS (Apple silicon) packages are on the same Releases page (built and start-tested by GitHub Actions; the macOS build has not been tried by hand yet). Away from home: *Settings → 手机连接 → 在外面也能用* sets up Tailscale step by step.
+On the computer: tray icon → *连接手机…* (or *Settings → 手机连接*) shows a QR code and a 6-digit code.
+
+**Android**
+1. Scan the QR code with the camera or a browser.
+2. Without the app, the page offers the APK (Android 6.0+); install it, come back and tap *用 App 打开*.
+3. Or open the app and scan from there, or pick your computer under *同一个 Wi-Fi 下的电脑* and type the code.
+
+**iPhone / iPad** (no App Store version; *Add to Home Screen* gives the same full-screen app)
+1. Scan the QR code with the Camera app and open the link in **Safari** (from WeChat: *Open in Safari* first).
+2. Tap *开始使用* — the device is paired.
+3. Safari → *Share* → *Add to Home Screen* → *Add*; from now on open PaperScroll from its icon.
+
+Details: [docs/android.md](docs/android.md), [docs/ios.md](docs/ios.md).
+
+### 3. Away from home (optional)
+
+Not needed on the same Wi-Fi. To read in the lab or on the train, open *Settings → 手机连接 → 在外面也能用* on the
+computer and follow the buttons: install [Tailscale](https://tailscale.com) → sign in → turn on access; install
+Tailscale on the phone too (App Store / Google Play / official APK), sign in with the same account and scan the
+QR code again. The phone then uses whichever address answers. Tailscale is free, encrypts the traffic between your
+own devices and needs no public IP. Details: [docs/desktop.md](docs/desktop.md).
+
+### 4. Updates
+
+Tray menu or *Settings → 关于与更新*: the Windows app downloads, verifies and installs the new version and reopens;
+the library, likes, notes and settings are kept, nothing is rebuilt. Phones get the new interface automatically.
 
 <details>
 <summary>Run from source (developers, macOS, Linux)</summary>
@@ -154,7 +190,8 @@ If huggingface.co is unreachable (e.g. mainland China), the model is downloaded 
 ## Configuration
 
 Most settings live in the app (*Settings*): research topic and keywords, the four ranking knobs, theme,
-font size, arXiv categories, retention window and API keys. They are stored in `data/config.json` and the
+font size, density, arXiv categories, retention window, API keys (shown by their last 4 characters once saved,
+with today's OpenAlex usage) and resetting the recommender. They are stored in `data/config.json` and the
 database. See [docs/configuration.md](docs/configuration.md) for every option, including environment variables.
 
 Optional free API keys make enrichment faster:
@@ -173,13 +210,15 @@ Optional free API keys make enrichment faster:
 ## Roadmap
 
 - [ ] English interface (i18n)
-- [ ] Fallback key figure from the PDF for papers without an arXiv HTML version
+- [x] PDF first page for papers without a usable figure
 - [ ] Optional on-device or local-LLM one-line summaries
 - [x] Release-signed APK in GitHub Releases; iPhone/iPad as a Home Screen web app
 - [x] Windows desktop installer with QR pairing for phones
 - [x] macOS / Linux packages (CI builds)
+- [x] Step-by-step Tailscale set-up, in-app updates
+- [ ] Journal and conference papers (OpenAlex), OpenReview
 - [ ] Native iOS shell (needs a Mac and an Apple developer account — contributions welcome)
-- [ ] More sources (OpenReview, bioRxiv) and author/venue follow lists
+- [ ] bioRxiv and other preprint servers; author / venue follow lists
 
 Suggestions are welcome — open an issue, or pick an item and send a pull request.
 
