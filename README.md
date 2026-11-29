@@ -11,6 +11,7 @@
 
 <p align="center">
   Inspired by <a href="https://paperdance.org">PaperDance</a> · <a href="README.zh-CN.md">中文说明</a> ·
+  <a href="docs/desktop.md">Desktop app</a> ·
   <a href="docs/server.md">Server setup</a> ·
   <a href="docs/android.md">Android app</a> ·
   <a href="docs/ios.md">iPhone / iPad</a> ·

@@ -36,6 +36,9 @@ On the computer: tray → **连接手机…** (or *Settings → 手机连接*). 
   and type the 6-digit code.
 - **iPhone / iPad**: scan the QR code with the Camera app, open it in Safari, then *Share → Add to Home Screen*.
 
+<p align="center"><img src="images/pairing.png" width="640" alt="Android app setup page and the pairing page opened by the QR code"></p>
+<p align="center"><sub>Left: the Android app's first screen (on a phone it lists the computers on your Wi-Fi). Right: the page the QR code opens.</sub></p>
+
 The phone is now paired: only paired devices can open your PaperScroll. *Settings → 手机连接 → 取消所有设备的配对*
 revokes all of them.
 

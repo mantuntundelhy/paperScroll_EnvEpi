@@ -2,7 +2,7 @@
 
 PaperScroll is actively maintained; this file lists user-visible changes. Dates are UTC+8.
 
-## Unreleased
+## 0.3.0 — 2026-11-28
 
 - **Windows desktop app** (0.3.0, `desktop/`): one installer (`PaperScroll-Setup-<version>.exe`, per-user, no
   Python or admin rights) that runs the server in the background with a tray icon, opens the interface in its own

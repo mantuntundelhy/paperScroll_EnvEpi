@@ -11,6 +11,7 @@
 
 <p align="center">
   受 <a href="https://paperdance.org">PaperDance</a> 启发 · <a href="README.md">English</a> ·
+  <a href="docs/desktop.md">桌面版</a> ·
   <a href="docs/server.md">服务端部署</a> ·
   <a href="docs/android.md">安卓 App</a> ·
   <a href="docs/ios.md">iPhone / iPad</a> ·
