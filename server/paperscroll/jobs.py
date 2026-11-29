@@ -22,9 +22,14 @@ def _utc(s: str) -> datetime:
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
+def _unsynced() -> set[str]:
+    return set(config.load()["categories"]) - set(json.loads(db.kv_get("synced_cats") or "[]"))
+
+
 def run_pipeline(full: bool = False) -> None:
     if not _run_lock.acquire(blocking=False):
         return
+    again = False
     try:
         cfg = config.load()
         cats = cfg["categories"]
@@ -69,11 +74,14 @@ def run_pipeline(full: bool = False) -> None:
         enrich.enrich_pending(_stop, STATUS)
         embed.INDEX.reload()   # citation/venue features changed
         STATUS.update(state="idle", step="")
+        again = bool(_unsynced())   # categories were added while this run was going: fetch them now
     except Exception as ex:
         log.exception("pipeline failed")
         STATUS.update(state="error", last_error=repr(ex))
     finally:
         _run_lock.release()
+    if again and not _stop.is_set():
+        trigger()
 
 
 def trigger(full: bool = False) -> bool:
@@ -104,6 +112,11 @@ def start() -> None:
     last = STATUS["last_sync"]
     stale = (not last) or (datetime.now() - datetime.fromisoformat(last) > timedelta(hours=12))
     synced = set(json.loads(db.kv_get("synced_cats") or "[]"))
+    profile = json.loads(db.kv_get("profile") or "{}")
+    if not synced and not (profile.get("topic") or "").strip():
+        # fresh install: the first-run page asks for the field (categories) first; saving it starts the sync
+        log.info("waiting for the first-run setup before the first sync")
+        return
     if stale or set(config.load()["categories"]) - synced:
         trigger()
 

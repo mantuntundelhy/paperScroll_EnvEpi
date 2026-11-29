@@ -516,3 +516,21 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .ob-title { font-size: 56px; }
 }
 @keyframes drawer { from { transform: translateX(30%); opacity: 0; } }
+
+/* first-run: field step; picker: quick-add and jump links */
+.ob-step { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-family: var(--serif);
+  font-size: 20px; font-weight: 600; }
+.ob-step b { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--red); color: #fff;
+  font-family: var(--sans); font-size: 13px; }
+.ob-step span { flex-basis: 100%; font-family: var(--sans); font-size: 13px; font-weight: 400; color: var(--muted); }
+.ob-fields { display: flex; flex-wrap: wrap; gap: 7px; }
+.ob-fields button { padding: 7px 13px; border: 1px solid var(--rule); border-radius: 999px; font-size: 14px; color: var(--ink-2);
+  background: var(--plate); transition: background .15s, color .15s, border-color .15s; }
+.ob-fields button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.ob-fields button:hover { border-color: var(--ink-2); }
+.ob-note { margin: 0; color: var(--ochre); }
+.cp-label { margin: 14px 0 8px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--muted); }
+.cp-jump { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 10px; }
+.cp-jump button { font-size: 14px; color: var(--ink); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; padding: 3px 0; }
+.cp-jump button:hover { text-decoration-color: var(--red); }
+.cat-picker section { scroll-margin-top: 36px; }

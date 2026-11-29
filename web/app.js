@@ -887,13 +887,13 @@
   });
 
   // ---------------------------------------------------------------- settings
-  let cats = [];
+  let cats = [], catsLoaded = false;
   async function loadSettings() {
     try {
       const [p, s] = await Promise.all([api("/api/profile"), api("/api/status")]);
       $("#s-topic").value = p.topic; $("#s-keywords").value = p.keywords;
       renderPrefs($("#prefs"), p.prefs);
-      cats = s.categories.slice(); renderCats();
+      cats = s.categories.slice(); catsLoaded = true; renderCats();
       $("#s-window").value = String(s.window_days);
       renderStatus(s);
       api("/api/recsys").then(renderRecsys).catch(() => { $("#s-recsys").textContent = "—"; });
@@ -973,23 +973,41 @@
   }
   // all arXiv categories by field, searchable in Chinese, English or by code
   function openCatPicker() {
+    if (!catsLoaded) { toast("正在读取设置，稍等"); return; }
+    const FIELDS = window.ARXIV_FIELDS || [];
     openSheet(`<h3>选择 arXiv 类目</h3>
-      <p class="hint">勾选想看的领域，点「完成」后再点论文库里的「保存」开始同步。类目越多，同步越慢、占用空间越大；常用的放在每组前面。</p>
+      <p class="hint">勾选想看的类目，点「完成」后再点论文库里的「保存」开始同步。类目越多，同步越慢、占用空间越大。</p>
+      <div class="cp-label">按研究方向一键添加</div>
+      <div class="ob-fields cp-fields">${FIELDS.map((f, i) => `<button data-f="${i}">${esc(f.name)}</button>`).join("")}</div>
+      <div class="cp-label">或者逐个挑选</div>
+      <div class="cp-jump">${(window.ARXIV_CATS || []).map((g, i) => `<button data-g="${i}">${esc(g.zh)}</button>`).join("")}</div>
       <input id="cp-q" placeholder="搜索：机器人 / robotics / cs.RO" autocomplete="off">
       <div id="cp-list" class="cat-picker"></div>
       <div class="cp-done"><span id="cp-n" class="muted"></span><button class="btn" id="cp-ok">完成</button></div>`);
     const list = $("#cp-list");
     const draw = () => {
       const q = $("#cp-q").value.trim().toLowerCase();
-      list.innerHTML = (window.ARXIV_CATS || []).map((g) => {
+      list.innerHTML = (window.ARXIV_CATS || []).map((g, gi) => {
         const items = g.items.filter(([k, en, zh]) => !q || k.toLowerCase().includes(q) || en.toLowerCase().includes(q) || zh.includes(q));
-        return items.length ? `<section><h4>${esc(g.zh)}<span>${esc(g.en)}</span></h4>${items.map(([k, en, zh]) =>
+        return items.length ? `<section id="cp-g${gi}"><h4>${esc(g.zh)}<span>${esc(g.en)}</span></h4>${items.map(([k, en, zh]) =>
           `<label class="cp-item"><input type="checkbox" value="${esc(k)}" ${cats.includes(k) ? "checked" : ""}><code>${esc(k)}</code><span class="zh">${esc(zh)}</span><span class="en">${esc(en)}</span></label>`).join("")}</section>` : "";
       }).join("") || `<p class="empty">没有匹配的类目</p>`;
       $("#cp-n").textContent = `已选 ${cats.length} 个`;
     };
     draw();
     $("#cp-q").addEventListener("input", draw);
+    $(".cp-jump").addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if ($("#cp-q").value) { $("#cp-q").value = ""; draw(); }
+      $("#cp-g" + b.dataset.g)?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    });
+    $(".cp-fields").addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      const f = FIELDS[+b.dataset.f]; let added = 0;
+      for (const k of f.cats) if (!cats.includes(k)) { cats.push(k); added++; }
+      draw(); renderCats();
+      toast(added ? `已加入 ${f.name} 的 ${added} 个类目${f.sparse ? "（这个领域不少论文不在 arXiv 上）" : ""}` : `${f.name} 的类目都已选上`);
+    });
     list.addEventListener("change", (e) => {
       const k = e.target.value; if (!k) return;
       if (e.target.checked) { if (!cats.includes(k)) cats.push(k); } else cats = cats.filter((x) => x !== k);
@@ -1076,7 +1094,25 @@
     try { profile = await api("/api/profile", { timeout: 10000 }); } catch { /* offline: fall through to cached feed */ }
     if (profile && !profile.topic) {
       renderPrefs($("#o-prefs"), profile.prefs);
-      $("#ob-examples").innerHTML = EXAMPLES.map((x) => `<button>${esc(x)}</button>`).join("");
+      const FIELDS = window.ARXIV_FIELDS || [];
+      const picked = new Set();
+      const drawExamples = () => {
+        const ex = picked.size ? [...picked].flatMap((i) => FIELDS[i].ex) : EXAMPLES;
+        $("#ob-examples").innerHTML = ex.map((x) => `<button>${esc(x)}</button>`).join("");
+        $("#o-topic").placeholder = picked.size ? `例如：${ex[0]}` : "robot manipulation, especially VLA models and diffusion policies for bimanual tasks";
+        const sparse = [...picked].filter((i) => FIELDS[i].sparse).map((i) => FIELDS[i].name);
+        $("#ob-note").textContent = sparse.length ? `${sparse.join("、")}：不少论文发表在期刊或 bioRxiv / ChemRxiv 上，不在 arXiv，这里能看到的会少一些。` : "";
+        $("#ob-note").classList.toggle("hidden", !sparse.length);
+      };
+      $("#ob-fields").innerHTML = FIELDS.map((f, i) => `<button data-i="${i}">${esc(f.name)}</button>`).join("");
+      $("#ob-fields").onclick = (e) => {
+        const b = e.target.closest("button"); if (!b) return;
+        const i = +b.dataset.i;
+        picked.has(i) ? picked.delete(i) : picked.add(i);
+        b.classList.toggle("on", picked.has(i));
+        drawExamples();
+      };
+      drawExamples();
       $("#ob-examples").onclick = (e) => {
         const b = e.target.closest("button"); if (!b) return;
         const t = $("#o-topic"); t.value = t.value.trim() ? t.value.trim() + "; " + b.textContent : b.textContent;
@@ -1085,6 +1121,10 @@
       $("#o-go").onclick = async () => {
         const topic = $("#o-topic").value.trim();
         if (!topic) { toast("先写一句你的研究方向"); return; }
+        if (picked.size) {   // the field decides which arXiv categories are synced (before the first sync starts)
+          const categories = [...new Set([...picked].flatMap((i) => FIELDS[i].cats))];
+          await api("/api/config", { method: "PUT", body: { categories } });
+        }
         await api("/api/profile", { method: "PUT", body: { topic, keywords: $("#o-keywords").value, prefs: readPrefs($("#o-prefs")) } });
         $("#onboard").classList.add("hidden");
         loadMore();

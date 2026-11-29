@@ -13,6 +13,13 @@ PaperScroll is actively maintained; this file lists user-visible changes. Dates 
   two columns, keyboard shortcuts (↑/↓, L, S, N, Enter, P, X, R). Phones keep the old layout.
 - Category picker: all 155 arXiv categories by field with Chinese and English names, searchable; chips show the
   Chinese name (`web/categories.js`).
+- Not only for computer science: the first-run page asks for the research field (16 presets from AI to physics,
+  biology, economics, earth science; multi-select) and syncs that field's arXiv categories; example topics follow
+  the field. A fresh install waits for this choice before its first sync. The picker can add a whole field in one
+  click and jump to any discipline. Fields that publish mostly outside arXiv (biology, chemistry, neuroscience) are
+  flagged.
+- Papers from categories you no longer follow are not recommended any more (they used to stay in the feed until
+  they aged out); liked / saved / annotated ones are kept. Categories added during a sync are fetched right after it.
 - Settings → 手机连接 was hidden in the desktop app's window (it counted as an installed web app); it now shows on
   every computer and only hides on phones and tablets.
 

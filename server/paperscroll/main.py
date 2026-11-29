@@ -214,7 +214,10 @@ def get_profile():
 
 @app.put("/api/profile")
 def put_profile(p: ProfileIn):
-    return rank.set_profile(p.topic, p.keywords, p.prefs)
+    out = rank.set_profile(p.topic, p.keywords, p.prefs)
+    if p.topic.strip() and not db.kv_get("synced_cats"):   # first-run setup finished: start the first sync
+        jobs.trigger()
+    return out
 
 
 class FeedIn(BaseModel):

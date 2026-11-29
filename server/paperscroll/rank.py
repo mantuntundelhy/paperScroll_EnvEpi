@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from . import db, glance, tiers
+from . import config, db, glance, tiers
 from .embed import INDEX, encode
 from .enrich import comment_venue
 
@@ -122,10 +122,26 @@ def feed(n: int = 6, window_days: int = 90, pin: str | None = None, version: str
     return _feed_v1(n, window_days, pin)
 
 
+def _outside_categories(con) -> set[str]:
+    """Papers from categories the user no longer follows (they stay in the library until they age out, but are
+    not recommended). Liked / saved / annotated papers are kept regardless."""
+    cats = set(config.load().get("categories") or [])
+    if not cats:
+        return set()
+    keep = {r["id"] for r in con.execute(
+        "SELECT id FROM interactions WHERE liked=1 OR saved=1 OR (comment IS NOT NULL AND comment!='')")}
+    out = set()
+    for r in con.execute("SELECT id, categories FROM papers"):
+        pc = (r["categories"] or "").split()
+        if r["id"] not in keep and not any(c in cats or c.split(".")[0] in cats for c in pc):
+            out.add(r["id"])
+    return out
+
+
 def _excluded() -> set[str]:
     con = db.connect()
     ex = {r["id"] for r in con.execute("SELECT id FROM seen")} | \
-         {r["id"] for r in con.execute("SELECT id FROM interactions WHERE hidden=1")}
+         {r["id"] for r in con.execute("SELECT id FROM interactions WHERE hidden=1")} | _outside_categories(con)
     con.close()
     return ex
 
@@ -167,7 +183,7 @@ def _feed_v1(n: int = 6, window_days: int = 90, pin: str | None = None) -> tuple
     bm = bm25_scores(p)
     con = db.connect()
     excluded = {r["id"] for r in con.execute("SELECT id FROM seen")} | \
-               {r["id"] for r in con.execute("SELECT id FROM interactions WHERE hidden=1")}
+               {r["id"] for r in con.execute("SELECT id FROM interactions WHERE hidden=1")} | _outside_categories(con)
     con.close()
 
     with INDEX.lock:
