@@ -77,6 +77,7 @@ class Index:
 
     def __init__(self):
         self.lock = threading.Lock()
+        self.ready = threading.Event()   # set after the first load (startup loads it in the background)
         self.ids: list[str] = []
         self.pos: dict[str, int] = {}
         self.M = np.zeros((0, 384), dtype=np.float32)
@@ -114,6 +115,7 @@ class Index:
             self.pub = np.array(pub)
             self.cites = np.array(cites, dtype=np.float64)
             self.accepted = np.array(acc, dtype=np.float64)
+        self.ready.set()
         log.info("index reloaded: %d papers", len(ids))
 
 

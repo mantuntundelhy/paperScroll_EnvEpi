@@ -251,6 +251,8 @@ class FeedIn(BaseModel):
 @app.post("/api/feed")
 async def feed(f: FeedIn):
     cfg = config.load()
+    if not INDEX.ready.is_set():   # just started: the library is still loading in the background
+        await asyncio.to_thread(INDEX.ready.wait, 90)
     ids, exp, why = rank.feed(max(1, min(20, f.n)), int(cfg["window_days"]), f.pin, cfg.get("recommender", "v2"))
     task = asyncio.ensure_future(figures.ensure(ids))
     try:   # wait briefly for figures/affiliations; the rest is fetched lazily by /api/img

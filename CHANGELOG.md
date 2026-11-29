@@ -2,6 +2,13 @@
 
 PaperScroll is actively maintained; this file lists user-visible changes. Dates are UTC+8.
 
+## 0.3.3 — 2026-11-29
+
+- Fix: with a large library (tens of thousands of papers) the desktop app could quit at start with "server did not
+  start", also right after an in-app update: loading the library took about as long as the app waited (15 s).
+  The library now loads in the background (the server answers within a second, the first feed waits for it) and the
+  app waits as long as the server is still starting.
+
 ## 0.3.2 — 2026-11-29
 
 - Phones: English text is set ragged-right instead of justified (a narrow column left big, uneven gaps between

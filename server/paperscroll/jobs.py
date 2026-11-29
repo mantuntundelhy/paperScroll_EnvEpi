@@ -105,7 +105,9 @@ def _scheduler() -> None:
 
 def start() -> None:
     STATUS["last_sync"] = db.kv_get("last_sync")
-    embed.INDEX.reload()
+    # loading a large library takes several seconds (about 15 s for 67k papers): do it in the background so the
+    # server answers at once; /api/feed waits for it (INDEX.ready)
+    threading.Thread(target=embed.INDEX.reload, name="index-load", daemon=True).start()
     threading.Thread(target=embed.model, daemon=True).start()   # warm the model so the first topic is fast
     threading.Thread(target=_scheduler, daemon=True).start()
     # catch up on start: never synced, categories changed, or last sync > 12 h ago

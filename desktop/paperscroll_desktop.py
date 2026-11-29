@@ -115,8 +115,8 @@ def start_server(cfg: dict, port: int):
     server = uvicorn.Server(uvicorn.Config(app, host=cfg["host"], port=port, log_level="warning", log_config=None))
     t = threading.Thread(target=server.run, name="server", daemon=True)
     t.start()
-    for _ in range(150):
-        if server.started:
+    for _ in range(1800):   # up to 3 min while the server thread is alive (a slow disk at login, a large library)
+        if server.started or not t.is_alive():
             break
         time.sleep(0.1)
     return server, t
