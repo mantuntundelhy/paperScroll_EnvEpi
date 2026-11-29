@@ -75,7 +75,8 @@ over your private network (e.g. [Tailscale](https://tailscale.com)).
 **Keeping**
 - Library of liked / saved / noted / hidden papers with margin notes.
 - Export to BibTeX, Markdown, CSV or JSON, straight to the Android share sheet.
-- Daily background sync of the categories you choose (9 AI/ML/CV/NLP/robotics/audio categories by default),
+- Not only computer science: the first run asks for your field (16 presets from AI to math, physics, statistics,
+  biology and economics); Settings lists all 155 arXiv categories. Daily background sync of the categories you choose,
   keeping a rolling window (90 days by default; liked, saved and noted papers are never pruned).
 
 **Running**

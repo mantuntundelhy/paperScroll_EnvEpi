@@ -39,7 +39,7 @@ Created on first start. Edit it while the server is stopped, or use the app for 
 
 | Key | Default | Notes |
 |---|---|---|
-| `categories` | 9 AI-related categories | arXiv category codes |
+| `categories` | 9 AI-related categories (the first-run page replaces them with your field's) | arXiv category codes; Settings → 论文库 has a picker with all of them |
 | `window_days` | `90` | rolling window kept in the database |
 | `sync_times` | `["12:35", "23:30"]` | local times for the incremental sync; arXiv publishes new papers once a day (~20:00 US Eastern) |
 | `host` | `0.0.0.0` | all interfaces, so phones on the same Wi-Fi can pair; `127.0.0.1` = this computer (and `tailscale serve`) only. Configs created before 0.3.0 keep `127.0.0.1` |
