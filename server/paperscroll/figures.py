@@ -152,6 +152,30 @@ _POOL = None
 _POOL_LOCK = threading.Lock()
 
 
+def _watch_parent(parent: int) -> None:
+    """In the helper process: exit when the app is gone (killed, crashed, or replaced by an update)."""
+    import os
+    import time
+
+    def watch():
+        while True:
+            time.sleep(3)
+            try:
+                if os.getppid() != parent:
+                    os._exit(0)
+                if os.name == "nt":
+                    import ctypes
+                    h = ctypes.windll.kernel32.OpenProcess(0x1000 | 0x00100000, False, parent)   # QUERY_LIMITED | SYNCHRONIZE
+                    if not h or ctypes.windll.kernel32.WaitForSingleObject(h, 0) == 0:          # gone / exited
+                        os._exit(0)
+                    ctypes.windll.kernel32.CloseHandle(h)
+                else:
+                    os.kill(parent, 0)
+            except OSError:
+                os._exit(0)
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def _render_isolated(data: bytes) -> bytes | None:
     """Render in a separate process, one PDF at a time. PDFium is not thread-safe (two renders at once crashed the
     whole app), and a broken PDF can crash it too: then only the helper process dies and the picture is skipped."""
@@ -161,7 +185,8 @@ def _render_isolated(data: bytes) -> bytes | None:
     with _POOL_LOCK:
         try:
             if _POOL is None:
-                _POOL = ProcessPoolExecutor(max_workers=1)
+                import os
+                _POOL = ProcessPoolExecutor(max_workers=1, initializer=_watch_parent, initargs=(os.getpid(),))
             return _POOL.submit(_render_first_page, data).result(timeout=90)
         except BrokenProcessPool:
             log.warning("PDF renderer crashed; picture skipped")

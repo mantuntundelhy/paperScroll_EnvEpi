@@ -8,7 +8,7 @@ PaperScroll is actively maintained; this file lists user-visible changes. Dates 
   their PDF's first page rendered with PDFium, which is not thread-safe; several such cards at once crashed the
   whole app (Windows: `pdfium.dll`, 0xc0000409). Rendering now runs one at a time in a helper process, so even a
   broken PDF only loses that picture. Papers whose PDF cannot be rendered are remembered instead of being
-  downloaded again on every view. (Introduced in 0.3.1.)
+  downloaded again on every view; the helper process exits by itself if the app is killed. (Introduced in 0.3.1.)
 
 ## 0.3.3 — 2026-11-29
 
