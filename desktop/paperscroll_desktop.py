@@ -27,6 +27,8 @@ import webbrowser
 from pathlib import Path
 
 APP = "PaperScroll"
+if sys.platform.startswith("linux"):
+    os.environ.setdefault("PYSTRAY_BACKEND", "xorg")
 FROZEN = getattr(sys, "frozen", False)
 BASE = Path(getattr(sys, "_MEIPASS", "")) if FROZEN else Path(__file__).resolve().parents[1]
 RELEASES = "https://github.com/yanggoumao2/paperscroll/releases/latest"
@@ -209,6 +211,23 @@ class DesktopApi:
     def update_progress(self) -> dict:
         return dict(UPDATE)
 
+    # Tailscale set-up, only from this window (a paired phone cannot make the computer sign in to anything)
+    def tailscale_login(self) -> dict:
+        from paperscroll import connect
+        r = connect.tailscale_login()
+        if r.get("url"):
+            webbrowser.open(r["url"])
+        return r
+
+    def tailscale_enable(self) -> dict:
+        from paperscroll import config as cfgmod, connect
+        cfg = cfgmod.load()
+        if not cfg.get("auto_tailscale"):
+            cfg["auto_tailscale"] = True
+            cfgmod.save(cfg)
+        res = connect.auto_tailscale()
+        return {"result": res, "error": connect.LAST_SERVE_ERROR}
+
 
 class NativeWindow:
     """One window for the whole run. Closing it only hides it; the tray's 退出 really quits."""
@@ -217,6 +236,7 @@ class NativeWindow:
         import webview
         self.port, self.quitting, self.hinted, self.minimized = port, False, False, False
         self.on_hide = None
+        self.has_tray = True
         self.api = DesktopApi()
         self.win = webview.create_window(APP, local_url(port), js_api=self.api, width=1180, height=900,
                                          min_size=(420, 560), hidden=background, background_color="#F2EDE3",
@@ -228,7 +248,7 @@ class NativeWindow:
         self.win.events.maximized += lambda: setattr(self, "minimized", False)
 
     def _closing(self):
-        if self.quitting:
+        if self.quitting or not self.has_tray:   # without a tray icon there is no way back: closing quits
             return True
         threading.Thread(target=self.win.hide, daemon=True).start()
         if not self.hinted and self.on_hide:
@@ -529,7 +549,12 @@ def main() -> None:
             icon.run_detached()
         except Exception:
             log.exception("tray unavailable")
-        window.run()   # blocks until the window is destroyed (tray → 退出)
+            window.has_tray = False
+        window.run()   # blocks until the window is destroyed (tray → 退出, or closing it when there is no tray)
+        try:
+            icon.stop()
+        except Exception:
+            pass
     else:
         if not background:
             open_in_browser(port)

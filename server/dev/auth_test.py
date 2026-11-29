@@ -13,8 +13,9 @@ from paperscroll import auth, config, connect, discovery, jobs  # noqa: E402
 
 jobs.start = jobs.stop = lambda *a, **k: None          # no sync, no model download
 discovery.start = discovery.stop = lambda *a, **k: None
-connect.tailscale_info = lambda: {"exe": None, "ip": None, "name": None}
+connect.tailscale_info = lambda: {"exe": None, "ip": None, "name": None, "state": None, "auth_url": None}
 connect.lan_ip = lambda: "192.168.1.23"
+connect.lan_ips = lambda: ["192.168.1.23"]
 
 from fastapi.testclient import TestClient  # noqa: E402
 from paperscroll.main import app  # noqa: E402

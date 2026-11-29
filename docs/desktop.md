@@ -45,15 +45,42 @@ revokes all of them.
 
 ### Away from home
 
-At home the phone talks to the computer over Wi-Fi. To use it elsewhere (lab, train), install
-[Tailscale](https://tailscale.com/download) on the computer and on the phone and sign in with the same account.
-The desktop app notices Tailscale and sets up the forwarding itself (`tailscale serve` on port 8766); scan the QR
-code once more so the phone learns the Tailscale address. From then on the app picks whichever address answers.
+At home the phone talks to the computer over Wi-Fi. To use it elsewhere (lab, train), PaperScroll uses
+[Tailscale](https://tailscale.com), a free private network between your own devices (no public IP, nothing exposed
+to the internet). *Settings → 手机连接 → 在外面也能用* walks through it with buttons:
 
-## macOS and Linux
+1. computer: install Tailscale (download button; then "重新检测");
+2. computer: sign in (opens the sign-in page in your browser; Google / Microsoft / GitHub accounts work);
+3. computer: 开启外网访问 (PaperScroll runs `tailscale serve` on port 8766 for you; it never changes a port 8766
+   forwarding that something else set up);
+4. phone: install Tailscale (App Store / Google Play / official APK) and sign in with the same account;
+5. phone: scan the QR code again, so it also knows the Tailscale address. From then on the app uses whichever
+   address answers.
 
-The desktop app is the same Python program (`desktop/paperscroll_desktop.py`); macOS and Linux packages are not
-published yet. Until then, run it from source:
+The buttons only work in the desktop app's own window, so a paired phone cannot make the computer sign in to
+anything. On Linux, `tailscale serve` may first need `sudo tailscale set --operator=$USER`.
+
+## Updates
+
+Tray menu → *更新到 …* or *Settings → 关于与更新 → 检查更新 / 立即更新* downloads the new installer from GitHub
+Releases, checks its size and SHA-256 against the release's `SHA256SUMS.txt`, installs it silently and opens
+PaperScroll again. The library, likes, notes and settings in `%APPDATA%\PaperScroll` are not touched: nothing is
+rebuilt. (Windows installer only; on Linux and macOS download the new package.)
+
+## Linux and macOS
+
+The packages are built by GitHub Actions (`.github/workflows/desktop.yml`) on Ubuntu and macOS, and each build is
+started once headless and must answer the API before it is published. The window and tray have not been tried by
+hand on macOS yet; please report problems.
+
+- **Linux** (x86_64): `PaperScroll-<version>-linux-x86_64.tar.gz`. Unpack, run `./install.sh` (installs for your
+  user into `~/.local/share/paperscroll-app`, adds a menu entry, starts it; `./install.sh --uninstall` removes it).
+  The window uses Qt WebEngine (bundled). The tray icon needs a desktop with a system tray (KDE, Xfce, Cinnamon;
+  GNOME needs the AppIndicator extension); without one, closing the window quits PaperScroll.
+- **macOS** (Apple silicon): `PaperScroll-<version>-macos.zip`, unzip and drag *PaperScroll.app* to Applications.
+  The app is not notarised: the first time, right-click → *Open*.
+
+Build yourself: `bash desktop/build.sh` (needs uv). Or run from source:
 
 ```bash
 git clone https://github.com/yanggoumao2/paperscroll && cd paperscroll

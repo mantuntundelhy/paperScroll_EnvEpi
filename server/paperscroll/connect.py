@@ -6,6 +6,7 @@ given all of them and uses whichever answers (LAN at home, Tailscale elsewhere).
 from __future__ import annotations
 
 import json
+import re
 import logging
 import shutil
 import socket
@@ -47,30 +48,116 @@ def _open(host: str, port: int) -> bool:
         return False
 
 
-def lan_ip() -> str | None:
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+VIRTUAL = re.compile(r"vethernet|hyper-v|wsl|vmware|virtualbox|vbox|docker|tap|tun|wintun|clash|meta|mihomo|"
+                     r"v2ray|sing-?box|wireguard|zerotier|tailscale|loopback|bluetooth|utun|bridge|virbr|br-", re.I)
+
+
+WIRELESS = re.compile(r"wi-?fi|wireless|wlan|802\.11|airport|^wl", re.I)
+
+
+def _private(ip: str) -> bool:
+    a, b = (int(x) for x in ip.split(".")[:2])
+    return a == 10 or (a == 192 and b == 168) or (a == 172 and 16 <= b <= 31)
+
+
+def lan_ips() -> list[str]:
+    """Addresses a phone on the same Wi-Fi can use: private IPv4s of real network adapters, best first. Proxy
+    tools in TUN mode (Clash & co., 198.18.x.x), VPNs, Tailscale (100.x), WSL / Hyper-V / VM adapters are skipped,
+    because the default route often points at them and a phone cannot reach those addresses."""
+    found: list[tuple[int, str]] = []
     try:
-        s.connect(("192.0.2.1", 9))   # no packet is sent; this only picks the outgoing interface
+        import ifaddr
+        for ad in ifaddr.get_adapters():
+            name = f"{ad.nice_name} {ad.name}"
+            for ip in ad.ips:
+                if not isinstance(ip.ip, str) or not _private(ip.ip):
+                    continue
+                rank = 0 if WIRELESS.search(name) else 2          # phones are on Wi-Fi: its adapter first
+                rank += 0 if ip.ip.startswith("192.168.") else 1
+                if ip.ip.startswith("192.168.137."):              # Windows "mobile hotspot" / ICS host address
+                    rank += 4
+                found.append((rank + (10 if VIRTUAL.search(name) else 0), ip.ip))
+    except Exception:
+        pass
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:   # the outgoing interface, if it is a real private address (no packet is sent)
+        s.connect(("192.0.2.1", 9))
         ip = s.getsockname()[0]
-        return None if ip.startswith("127.") or ip.startswith("100.") else ip
+        if _private(ip) and ip not in [x for _, x in found]:
+            found.append((5, ip))
     except OSError:
-        return None
+        pass
     finally:
         s.close()
+    found.sort()
+    real = [ip for r, ip in found if r < 10]
+    return list(dict.fromkeys(real or [ip for _, ip in found]))
+
+
+def lan_ip() -> str | None:
+    ips = lan_ips()
+    return ips[0] if ips else None
 
 
 def tailscale_info() -> dict:
-    """{'exe', 'ip', 'name'}; ip is None when Tailscale is missing, stopped or signed out."""
+    """{'exe', 'ip', 'name', 'state', 'auth_url'}; ip is None when Tailscale is missing, stopped or signed out.
+    state is Tailscale's BackendState: Running, NeedsLogin, NeedsMachineAuth, Stopped, Starting, NoState."""
     exe = _tailscale()
-    ip, name = None, None
+    ip, name, state, auth = None, None, None, None
     if exe:
-        ip = (_run([exe, "ip", "-4"]).split() or [None])[0]
         try:
             st = json.loads(_run([exe, "status", "--json"]) or "{}")
             name = (st.get("Self") or {}).get("DNSName", "").rstrip(".") or None
+            state = st.get("BackendState")
+            auth = st.get("AuthURL") or None
+            ips = [x for x in (st.get("TailscaleIPs") or (st.get("Self") or {}).get("TailscaleIPs") or []) if "." in x]
+            ip = ips[0] if ips and state == "Running" else None
         except ValueError:
             pass
-    return {"exe": exe, "ip": ip, "name": name}
+        if not ip and state in (None, "Running"):
+            ip = (_run([exe, "ip", "-4"]).split() or [None])[0]
+    return {"exe": exe, "ip": ip, "name": name, "state": state, "auth_url": auth}
+
+
+def tailscale_login() -> dict:
+    """Desktop app only: start `tailscale up` and return the sign-in link (opened in the browser by the caller)."""
+    import threading
+    import time
+    exe = _tailscale()
+    if not exe:
+        return {"ok": False, "error": "这台电脑还没装 Tailscale"}
+    info = tailscale_info()
+    if info["ip"]:
+        return {"ok": True, "already": True}
+    flags = 0x08000000 if sys.platform == "win32" else 0
+    try:
+        proc = subprocess.Popen([exe, "up"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                creationflags=flags)
+    except OSError as ex:
+        return {"ok": False, "error": f"启动 tailscale 失败：{ex}"}
+    found: dict = {}
+
+    def read():
+        for line in proc.stdout:   # "To authenticate, visit:\n\n\thttps://login.tailscale.com/a/…"
+            m = re.search(r"https://\S+", line)
+            if m and "url" not in found:
+                found["url"] = m.group(0)
+            found.setdefault("out", []).append(line.strip())
+    threading.Thread(target=read, daemon=True).start()
+    for _ in range(40):            # up to 20 s for the link (or for an already-authorised machine to come up)
+        time.sleep(0.5)
+        if found.get("url"):
+            return {"ok": True, "url": found["url"]}
+        st = tailscale_info()
+        if st["auth_url"]:
+            return {"ok": True, "url": st["auth_url"]}
+        if st["ip"]:
+            return {"ok": True, "already": True}
+        if proc.poll() is not None and proc.returncode:
+            out = " ".join(found.get("out", []))[-300:]
+            hint = " 在 Linux 上可能需要先运行：sudo tailscale set --operator=$USER" if "access denied" in out.lower() else ""
+            return {"ok": False, "error": f"tailscale up 失败：{out}{hint}"}
+    return {"ok": False, "error": "等了 20 秒没有拿到登录链接，请打开 Tailscale 应用手动登录"}
 
 
 def serve_target(exe: str | None = None) -> str | None:
@@ -98,13 +185,41 @@ def auto_tailscale() -> str:
         return "no tailscale"
     if _serves_us(ts["exe"], port):
         return "already"
+    tgt = serve_target(ts["exe"]) or ""
+    host_, _, tport = tgt.rpartition(":")
+    if tgt and host_ in ("127.0.0.1", "localhost") and tport.isdigit() and not _open("127.0.0.1", int(tport)):
+        # forwarded to a local port where nothing runs any more (an old PaperScroll): take it over
+        log.info("tailscale serve %s pointed at %s, which is not running; switching it to %s", SERVE_PORT, tgt, port)
+        _run([ts["exe"], "serve", f"--tcp={SERVE_PORT}", "off"], timeout=15)
     if serve_target(ts["exe"]):   # port 8766 is forwarded somewhere else: the user set that up, leave it
         log.info("tailscale serve %s already forwards to %s; not changed", SERVE_PORT, serve_target(ts["exe"]))
         return "taken"
-    out = _run([ts["exe"], "serve", "--bg", f"--tcp={SERVE_PORT}", f"tcp://127.0.0.1:{port}"], timeout=15)
+    try:
+        flags = 0x08000000 if sys.platform == "win32" else 0
+        r = subprocess.run([ts["exe"], "serve", "--bg", f"--tcp={SERVE_PORT}", f"tcp://127.0.0.1:{port}"],
+                           capture_output=True, text=True, timeout=20, creationflags=flags)
+        out = (r.stdout + r.stderr).strip()
+    except Exception as ex:
+        out = repr(ex)
     ok = _serves_us(ts["exe"], port)
-    log.info("tailscale serve on %s: %s %s", SERVE_PORT, "ok" if ok else "failed", out.strip()[:200])
+    log.info("tailscale serve on %s: %s %s", SERVE_PORT, "ok" if ok else "failed", out[:300])
+    global LAST_SERVE_ERROR
+    LAST_SERVE_ERROR = None if ok else out[:400]
     return "started" if ok else "failed"
+
+
+LAST_SERVE_ERROR: str | None = None
+
+
+def _forward_in_use(exe: str | None) -> bool:
+    """Port 8766 is forwarded to something that is actually running (not a stale forward we may take over)."""
+    tgt = serve_target(exe) or ""
+    host_, _, tport = tgt.rpartition(":")
+    if not tgt:
+        return False
+    if host_ in ("127.0.0.1", "localhost") and tport.isdigit():
+        return _open("127.0.0.1", int(tport))
+    return True
 
 
 def computer_name() -> str:
@@ -118,9 +233,9 @@ def addresses() -> dict:
     shown: list[dict] = []     # listed on the settings page
     targets: list[str] = []    # handed to the phone app, tried in this order
     if on_lan:
-        ip = lan_ip()
-        if ip:
-            shown.append({"url": f"http://{ip}:{port}", "how": "同一 Wi-Fi（局域网）"})
+        for k, ip in enumerate(lan_ips()[:3]):   # a computer on Wi-Fi and cable has several; the app tries all
+            if k == 0:
+                shown.append({"url": f"http://{ip}:{port}", "how": "同一 Wi-Fi（局域网）"})
             targets.append(f"http://{ip}:{port}")
     ts = tailscale_info()
     if ts["ip"]:
@@ -141,6 +256,10 @@ def addresses() -> dict:
     if targets:
         pair_url = (f"{targets[0]}/pair?t={quote(auth.token())}&a={quote(','.join(targets), safe='')}"
                     f"&n={quote(name)}")
+    serving = bool(ts["ip"]) and _serves_us(ts["exe"], port)
     return {"addresses": shown, "targets": targets, "pair_url": pair_url, "name": name,
             "pair": auth.pair_code(), "tailscale": bool(ts["exe"]), "tailscale_on": bool(ts["ip"]),
+            "tailscale_state": ts.get("state"), "tailscale_serving": serving,
+            "tailscale_taken": bool(ts["ip"]) and not serving and _forward_in_use(ts["exe"]),
+            "tailscale_error": LAST_SERVE_ERROR, "os": sys.platform,
             "host": cfg.get("host"), "port": port}

@@ -130,7 +130,7 @@ Only paired devices can open your PaperScroll. On the same Wi-Fi it just works. 
 [Tailscale](https://tailscale.com/download) on the computer and the phone with the same account; the desktop app
 sets up the forwarding itself — scan the code once more. Details: [docs/desktop.md](docs/desktop.md).
 
-No macOS/Linux packages yet: run from source (below).
+Linux (x86_64) and macOS (Apple silicon) packages are on the same Releases page (built and start-tested by GitHub Actions; the macOS build has not been tried by hand yet). Away from home: *Settings → 手机连接 → 在外面也能用* sets up Tailscale step by step.
 
 <details>
 <summary>Run from source (developers, macOS, Linux)</summary>
@@ -177,7 +177,7 @@ Optional free API keys make enrichment faster:
 - [ ] Optional on-device or local-LLM one-line summaries
 - [x] Release-signed APK in GitHub Releases; iPhone/iPad as a Home Screen web app
 - [x] Windows desktop installer with QR pairing for phones
-- [ ] macOS / Linux packages
+- [x] macOS / Linux packages (CI builds)
 - [ ] Native iOS shell (needs a Mac and an Apple developer account — contributions welcome)
 - [ ] More sources (OpenReview, bioRxiv) and author/venue follow lists
 

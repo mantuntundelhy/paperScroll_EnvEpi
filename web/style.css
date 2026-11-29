@@ -461,8 +461,12 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .col-fig .rest { border-top: 0; padding-top: 0; }
   .col-text .meta { padding-top: 12px; border-top: 1px solid var(--rule); }
   .col-text .meta .byline { white-space: normal; }
-  .wide .g-row { font-size: calc(var(--fs) * 1.1); line-height: 1.52; }
-  .wide .rest { line-height: 1.5; }
+  /* big screens: the type grows with the window (on top of the font-size setting, so the slider still works):
+     +0 at 1280 px wide, up to +7 px (body) / +12 px (headline) on a 1920 px screen */
+  .wide .g-row { font-size: calc(var(--fs) * 1.1 + clamp(0px, (100vw - 1280px) * .011, 7px)); line-height: 1.52; }
+  .wide .rest { font-size: calc(var(--fs) * .98 + clamp(0px, (100vw - 1280px) * .008, 5px)); line-height: 1.5; }
+  .wide .meta .byline { font-size: calc(14.5px + clamp(0px, (100vw - 1280px) * .004, 3px)); }
+  .headline h2 { font-size: calc(var(--fs) * 2.15 + clamp(0px, (100vw - 1280px) * .019, 12px)); }
   /* short text: the paragraphs spread over the column instead of leaving a hole above the authors */
   .col-text .glance { flex: 1 0 auto; justify-content: space-evenly; gap: 14px; }
   /* panorama figure: across the spread, then rest of the abstract | problem/method/result */
@@ -558,3 +562,20 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .sheet-body:has(.cat-picker) #sheet-content > h3 { margin-top: 24px; }
 .measuring .col-text .glance { flex: none !important; }
 :root[data-density="full"] .meta .byline { white-space: normal; }
+
+/* Tailscale step by step (Settings → 手机连接) */
+.ts-wizard { margin: 8px 0 12px; padding: 14px 16px; border: 1px solid var(--rule); background: var(--paper-2); border-radius: 4px; }
+.ts-wizard h3 { margin: 0 0 4px; font-family: var(--serif); font-size: 19px; }
+.ts-wizard h3 span { font-family: var(--mono); font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 8px; letter-spacing: .04em; }
+.ts-steps { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ts-steps li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; }
+.ts-steps li > b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--ink);
+  font-size: 12.5px; font-family: var(--mono); }
+.ts-steps li.ok > b { background: #2f7a3e; border-color: #2f7a3e; color: #fff; }
+.ts-steps li.ok .ts-t { color: var(--muted); }
+.ts-steps .ts-t { font-weight: 700; font-size: 14.5px; margin-top: 2px; }
+.ts-steps p { margin: 4px 0 6px; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
+.ts-steps p.err { color: var(--red); font-family: var(--mono); font-size: 12px; }
+.ts-steps code { font-family: var(--mono); font-size: 12px; background: var(--paper); padding: 1px 4px; word-break: break-all; }
+.ts-steps .btn.small { margin: 0 6px 4px 0; }
+.ts-msg:empty { display: none; }

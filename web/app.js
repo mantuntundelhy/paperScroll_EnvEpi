@@ -985,21 +985,62 @@
     $("#connect-section").classList.toggle("hidden", false);
     const code = (c.pair && c.pair.code) || "";
     $("#c-code").textContent = code ? code.slice(0, 3) + " " + code.slice(3) : "—";
+    renderTsWizard(c);
     if (!c.pair_url) {
       $("#c-qr").innerHTML = "";
-      $("#c-list").innerHTML = `<p class="hint">手机还连不到这台电脑。最简单的办法：让手机和电脑连同一个 Wi-Fi。不在同一个 Wi-Fi 时用 <a href="https://tailscale.com/download" target="_blank" rel="noopener">Tailscale</a>：电脑和手机都装上并登录同一个账号${c.tailscale_on ? "" : "（这台电脑上的 Tailscale 还没登录）"}，然后在电脑上运行<br><code>tailscale serve --bg --tcp=8766 tcp://127.0.0.1:${c.port}</code></p>`;
+      $("#c-list").innerHTML = `<p class="hint">手机还连不到这台电脑：让手机和电脑连同一个 Wi-Fi，或者按下面的步骤开启 Tailscale。</p>`;
       return;
     }
     if (window.qrcode) {
       const q = window.qrcode(0, "M"); q.addData(c.pair_url); q.make();
       $("#c-qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
     }
-    $("#c-list").innerHTML = list.map((a) => `<div class="addr"><code>${esc(a.url)}</code><span>${esc(a.how)}</span>${a.todo ? `<span class="todo">在电脑上运行：<code>${esc(a.todo)}</code></span>` : ""}</div>`).join("") +
-      (c.tailscale_on ? "" : `<p class="hint">只在同一个 Wi-Fi 下能用。想在外面也能刷：电脑和手机都装 <a href="https://tailscale.com/download" target="_blank" rel="noopener">Tailscale</a> 并登录同一个账号，再回来重新扫码。</p>`);
+    $("#c-list").innerHTML = list.map((a) => `<div class="addr"><code>${esc(a.url)}</code><span>${esc(a.how)}</span></div>`).join("");
     fetch("/download/PaperScroll.apk", { method: "HEAD" }).then((r) => {
       if (r.ok) $("#c-apk").innerHTML = ` · 或<a href="/download/PaperScroll.apk">从这台电脑下载</a>`;
     }).catch(() => {});
   }
+  // 在外面也能用: Tailscale step by step. Buttons only in the desktop app's own window; elsewhere the steps are text.
+  const TS_DL = { win32: "https://tailscale.com/download/windows", darwin: "https://tailscale.com/download/mac", linux: "https://tailscale.com/download/linux" };
+  function renderTsWizard(c) {
+    const host = $("#ts-wizard"); if (!host) return;
+    const d = desk() && window.pywebview.api.tailscale_login ? window.pywebview.api : null;
+    const done = [c.tailscale, c.tailscale_on, c.tailscale_serving];
+    const n = done.filter(Boolean).length;
+    const step = (i, title, ok, body) => `<li class="${ok ? "ok" : ""}"><b>${ok ? "✓" : i}</b><div><div class="ts-t">${title}</div>${ok ? "" : body}</div></li>`;
+    const btn = (id, label, ghost) => d ? `<button class="btn small${ghost ? " ghost" : ""}" id="${id}">${label}</button>` : "";
+    const state = c.tailscale_state === "NeedsLogin" ? "（已安装，还没登录）" : c.tailscale_state === "Stopped" ? "（Tailscale 已停止，打开 Tailscale 应用或点登录）" : "";
+    host.innerHTML = `<h3>在外面也能用 <span>Tailscale · ${n === 3 ? "电脑这边已就绪" : `电脑这边 ${n}/3`}</span></h3>
+      <p class="hint">同一个 Wi-Fi 下不需要这些。想在实验室、路上也能刷，电脑和手机都装上免费的 Tailscale 并登录同一个账号，它会在两台设备之间建一条加密的私人通道（不经过公网，也不需要公网 IP）。</p>
+      <ol class="ts-steps">
+        ${step(1, "电脑：安装 Tailscale", done[0], `<p>${d ? "" : `下载：<a href="${TS_DL[c.os] || "https://tailscale.com/download"}" target="_blank" rel="noopener">${TS_DL[c.os] || "tailscale.com/download"}</a>，装好后回到这里。`}</p>${btn("ts-dl", "下载 Tailscale")} ${btn("ts-re1", "装好了，重新检测", true)}`)}
+        ${step(2, "电脑：登录 Tailscale" + state, done[1], `<p>${d ? "点下面的按钮会在浏览器里打开登录页（可以用 Google / Microsoft / GitHub 账号）。" : "打开 Tailscale 应用登录，或在终端运行 <code>tailscale up</code>。"}</p>${btn("ts-login", "登录 Tailscale")} ${btn("ts-re2", "登录好了，重新检测", true)}`)}
+        ${step(3, "电脑：开启外网访问", done[2], `<p>${c.tailscale_taken ? "Tailscale 的 8766 端口已经转发到别的程序，PaperScroll 没有改动它。" : d ? "把 PaperScroll 通过 Tailscale 共享给你自己的设备（只有登录同一账号的设备能连）。" : `在终端运行：<code>tailscale serve --bg --tcp=8766 tcp://127.0.0.1:${c.port}</code>`}</p>${c.tailscale_error ? `<p class="err">${esc(c.tailscale_error)}</p>` : ""}${c.tailscale_taken ? "" : btn("ts-serve", "开启外网访问")}`)}
+        <li><b>4</b><div><div class="ts-t">手机：安装 Tailscale，登录同一个账号</div>
+          <p>iPhone / iPad：<a href="https://apps.apple.com/app/tailscale/id1470499037" target="_blank" rel="noopener">App Store</a> · 安卓：<a href="https://play.google.com/store/apps/details?id=com.tailscale.ipn" target="_blank" rel="noopener">Google Play</a>，没有 Google Play 的手机用 <a href="https://pkgs.tailscale.com/stable/#android" target="_blank" rel="noopener">官方 APK</a></p></div></li>
+        <li><b>5</b><div><div class="ts-t">手机：重新扫一次上面的二维码</div><p>${done[2] ? "二维码里已经带上 Tailscale 地址；以后不在同一个 Wi-Fi 时，App 会自动改用它。" : "做完前 3 步后二维码会带上 Tailscale 地址。"}</p></div></li>
+      </ol><p class="hint ts-msg" id="ts-msg"></p>`;
+    if (!d) return;
+    const refresh = async () => { renderConnect(await api("/api/connect")); };
+    const msg = (t) => { const m = $("#ts-msg"); if (m) m.textContent = t; };
+    $("#ts-dl")?.addEventListener("click", () => d.open_url(TS_DL[c.os] || "https://tailscale.com/download"));
+    $("#ts-re1")?.addEventListener("click", refresh);
+    $("#ts-re2")?.addEventListener("click", refresh);
+    $("#ts-login")?.addEventListener("click", async () => {
+      msg("正在启动 Tailscale 登录…");
+      const r = await d.tailscale_login();
+      if (!r.ok) { msg(r.error); return; }
+      if (r.already) { msg("已经登录"); refresh(); return; }
+      msg("已在浏览器打开登录页。登录完成后点「登录好了，重新检测」。");
+    });
+    $("#ts-serve")?.addEventListener("click", async () => {
+      msg("正在开启…");
+      const r = await d.tailscale_enable();
+      msg(r.result === "started" || r.result === "already" ? "已开启。手机装好 Tailscale 后重新扫码。" : r.result === "taken" ? "8766 端口已被别的转发占用，没有改动。" : "开启失败：" + (r.error || r.result));
+      refresh();
+    });
+  }
+
   $("#c-reset").addEventListener("click", async () => {
     if (!confirm("取消所有手机和浏览器的配对？它们需要重新扫码。")) return;
     try { await api("/api/connect/reset", { method: "POST" }); toast("已重置，请重新扫码"); renderConnect(await api("/api/connect")); }

@@ -35,6 +35,16 @@ PaperScroll is actively maintained; this file lists user-visible changes. Dates 
   "检查 OpenAlex key 和额度" tests a key before saving.
 - Desktop app updates itself: tray menu or Settings → 关于与更新 downloads the new installer from GitHub,
   checks size and SHA-256, installs silently and reopens; the library is kept.
+- Away from home: Settings → 手机连接 → 在外面也能用 walks through Tailscale (install, sign in, forward, phone
+  app, rescan) with buttons in the desktop window; a forwarding left over from an old PaperScroll is taken over.
+- The pairing QR code used the address of a proxy's TUN adapter (Clash/Mihomo 198.18.x.x) or of a VM adapter
+  that phones cannot reach; it now lists the real Wi-Fi / Ethernet addresses (Wi-Fi first, up to 3).
+- Large screens get larger type (up to +7 px on 1920 px, on top of the font-size setting).
+- Linux (x86_64, Qt WebEngine, tar.gz with install.sh) and macOS (Apple silicon, .app) packages, built and
+  start-tested by GitHub Actions (`.github/workflows/desktop.yml`, `desktop/build.sh`). Without a tray (e.g. plain
+  GNOME) closing the window quits instead of hiding.
+- Checked on iPhone SE / Pro Max, small and large Android, iPad portrait / landscape, 1280 and 1920 px windows
+  (`server/dev/device_matrix.py`).
 - Settings → 手机连接 was hidden in the desktop app's window (it counted as an installed web app); it now shows on
   every computer and only hides on phones and tablets.
 

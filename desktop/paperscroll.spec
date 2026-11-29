@@ -15,9 +15,9 @@ datas = [
 datas += collect_data_files("fastembed")
 hidden = (collect_submodules("paperscroll") + collect_submodules("uvicorn") + collect_submodules("zeroconf")
           + ["pystray._win32" if sys.platform == "win32" else "pystray._darwin" if sys.platform == "darwin"
-             else "pystray._appindicator"])
+             else "pystray._xorg"])
 # the app window (pywebview; pyinstaller-hooks-contrib collects its WebView2 / pythonnet files)
-_engines = {"win32": ("winforms", "edgechromium", "mshtml"), "darwin": ("cocoa",)}.get(sys.platform, ("gtk", "qt"))
+_engines = {"win32": ("winforms", "edgechromium", "mshtml"), "darwin": ("cocoa",)}.get(sys.platform, ("qt",))
 hidden += collect_submodules("webview", filter=lambda n: not n.startswith("webview.platforms.")
                              or n.split(".")[2] in _engines) + (["clr"] if sys.platform == "win32" else [])
 
@@ -52,5 +52,9 @@ exe = EXE(
 coll = COLLECT(exe, a.binaries, a.datas, name="PaperScroll", upx=False)
 
 if sys.platform == "darwin":
-    app = BUNDLE(coll, name="PaperScroll.app", icon=None, bundle_identifier="org.kunyu.paperscroll",
-                 info_plist={"LSUIElement": True, "CFBundleShortVersionString": "0.3.1"})
+    import re as _re
+    _ver = _re.search(r'__version__ = "(.+?)"', (ROOT / "server" / "paperscroll" / "__init__.py").read_text()).group(1)
+    app = BUNDLE(coll, name="PaperScroll.app", icon=str(HERE / "icon.png"), bundle_identifier="org.kunyu.paperscroll",
+                 info_plist={"CFBundleShortVersionString": _ver, "CFBundleName": "PaperScroll",
+                             "NSHighResolutionCapable": True, "NSLocalNetworkUsageDescription":
+                             "PaperScroll lets your phone on the same Wi-Fi read your library."})

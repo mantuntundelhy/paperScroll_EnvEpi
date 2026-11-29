@@ -104,7 +104,7 @@ arXiv 每天上新几百篇，光看标题就要花很久。PaperScroll 把它�
 **想在外面也能刷**：电脑和手机都装上 [Tailscale](https://tailscale.com/download) 并登录同一个账号，桌面版会自动配置好转发，
 重新扫一次码即可。详见 [docs/desktop.md](docs/desktop.md)。
 
-macOS / Linux 暂时没有安装包，可以用源码运行桌面版或服务端（见下）。
+Linux（x86_64）和 macOS（Apple 芯片）的安装包也在 Releases 里（由 GitHub Actions 构建并做启动测试；macOS 版还没有真机试过）。在外面用：设置 → 手机连接 →「在外面也能用」按步骤开启 Tailscale。
 
 <details>
 <summary>从源码运行（开发者 / macOS / Linux）</summary>
@@ -148,7 +148,7 @@ uv run python run.py         # 启动服务，并打印带配对令牌的地址 
 - [ ] 可选的本地大模型一句话总结
 - [x] GitHub Releases 提供正式签名的 APK；iPhone / iPad 通过「添加到主屏幕」使用
 - [x] Windows 桌面版安装包，扫码配对手机
-- [ ] macOS / Linux 安装包
+- [x] macOS / Linux 安装包（GitHub Actions 构建）
 - [ ] 原生 iOS App（需要 Mac 和苹果开发者账号，欢迎贡献）
 - [ ] 更多来源（OpenReview、bioRxiv），关注作者 / 会议
 
