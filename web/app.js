@@ -88,6 +88,7 @@
     $$("#s-density button").forEach((b) => b.classList.toggle("on", b.dataset.v === reading.density));
     $$("#s-theme button").forEach((b) => b.classList.toggle("on", b.dataset.v === reading.theme));
     $("#s-font").value = reading.font;
+    $("#s-font-v").textContent = reading.font + "px";
   }
 
   // ---------------------------------------------------------------- prefs UI
@@ -176,17 +177,20 @@
   function cardHTML(c, idx) {
     const d = reading.density;
     const g = c.glance || {};
-    const authors = c.n_authors > 2
+    const authors = d === "full" && c.authors.length > 2   // 详读: every author
+      ? c.authors.map(esc).join(", ") + (c.n_authors > c.authors.length ? ` <i>等 ${c.n_authors} 人</i>` : "")
+      : c.n_authors > 2
       ? `${esc(c.first_author)} <i>…</i> ${esc(c.last_author)} <i>· ${c.n_authors} 人</i>`
       : c.authors.map(esc).join(" <i>&amp;</i> ");
     const venue = c.venue || (c.accepted ? "Accepted" : "");
     const tier = tierText(c);
     const seal = venue ? `<div class="seal${c.fig ? "" : " inline"}">${esc(venue)}${tier ? `<small>${tier}</small>` : ""}</div>` : "";
+    const pageTag = c.fig_page ? `<span class="page-tag">论文首页</span>` : "";
     let i = 0;
     const r = () => `data-r style="--i:${i++}"`;
     const plate = c.fig ? `
-      <figure class="plate loading" ${r()}>
-        ${seal}
+      <figure class="plate loading${c.fig_page ? " page" : ""}" ${r()}>
+        ${seal}${pageTag}
         <div class="plate-frame" data-act="zoom"><img alt="Key figure" decoding="async" src="${esc(abs(c.fig))}"
           onload="this.classList.add('ok');this.closest('.plate').classList.remove('loading');window.psFit(this.closest('.card'))"
           onerror="const k=this.closest('.card'),p=this.closest('.plate'),s=p.querySelector('.seal');if(s){s.classList.add('inline');p.after(s)}p.remove();window.psFit(k)"></div>
@@ -210,7 +214,7 @@
     const text = `${glance}
         ${restP}`;
     const meta = `<div class="meta" ${r()}>
-          ${d !== "min" ? `<div class="byline">${authors}${c.affiliations.length ? `<span class="affs"> · ${c.affiliations.slice(0, 2).map(esc).join(" · ")}</span>` : ""}</div>` : ""}
+          ${d !== "min" ? `<div class="byline">${authors}${c.affiliations.length ? `<span class="affs"> · ${c.affiliations.slice(0, d === "full" ? 4 : 2).map(esc).join(" · ")}</span>` : ""}</div>` : ""}
           ${facts ? `<div class="facts">${facts}</div>` : ""}
         </div>`;
     const tail = text + meta;
@@ -277,21 +281,45 @@
     let plate = $(".plate", el);
     const img = plate && $("img", plate);
     let fig = 0, figMin = 0;
-    if (wide && plate) {   // the figure has its own column: as large as the column allows, cropped only if taller
-      // very wide figures (> 2:1) would be a thin strip in one column: they span the whole spread instead
-      const pano = !!(img && img.naturalWidth && img.naturalWidth > 2 * img.naturalHeight);
+    if (wide && plate) {
+      // figure: span the whole spread when that makes it clearly bigger (landscape figures), otherwise its own column
+      const colFig = $(".col-fig", el), meta = $(".meta", body);
+      const dens = reading.density;
+      wide.classList.remove("pano");
+      plate.style.height = "0px";
+      const colW = colFig.clientWidth, colH = colFig.clientHeight, fullW = wide.clientWidth, H2 = wide.clientHeight;
+      const ar = img && img.naturalWidth ? img.naturalHeight / img.naturalWidth : 0.6;
+      const capFull = H2 * (dens === "min" ? 0.66 : dens === "full" ? 0.4 : 0.56);   // 详读: text first; 精简: picture first
+      const hCol = Math.min((colW - 14) * ar + 14, colH), hFull = Math.min((fullW - 14) * ar + 14, capFull);
+      const pano = hFull > hCol * 1.25;
       wide.classList.toggle("pano", pano);
-      const room = pano ? wide.clientHeight * 0.46 : $(".col-fig", el).clientHeight;
-      const natural = img && img.naturalWidth ? (plate.clientWidth - 14) * img.naturalHeight / img.naturalWidth + 14 : room * 0.6;
+      const natural = ((pano ? fullW : colW) - 14) * ar + 14;
+      let room = pano ? capFull : (dens === "full" ? colH * 0.62 : colH);   // 详读: the figure gives way to text
+      if (pano) {
+        // how tall the text wants to be with everything shown: the figure takes what is left (never less than 30%)
+        paras.forEach((d) => { d.style.webkitLineClamp = "40"; });
+        if (rest) { colFig.appendChild(rest); rest.style.display = "-webkit-box"; rest.style.webkitLineClamp = "60"; }
+        wide.classList.add("measuring");   // natural heights: the paragraphs must not stretch to the column while measured
+        const need = Math.max([...body.children].reduce((a, x) => a + x.offsetHeight + 12, 0), rest ? rest.offsetHeight : 0);
+        wide.classList.remove("measuring");
+        if (rest) rest.style.display = "none";
+        room = Math.max(H2 * 0.3, Math.min(capFull, H2 - 22 - need));
+      }
       plate.style.height = Math.min(natural, room) + "px";
       plate.classList.toggle("crop", natural > room + 2);
+      // the rest of the abstract: under the figure while there is room there, otherwise in the text column
+      if (rest) {
+        const leftSpare = pano ? Infinity : colH - plate.offsetHeight - 16;
+        const target = leftSpare > 90 ? colFig : body;
+        if (rest.parentNode !== target) { if (target === body) body.insertBefore(rest, meta); else colFig.appendChild(rest); }
+      }
       plate = null;          // the text column below is fitted on its own
     }
     if (plate) {
       const W = plate.clientWidth;
       const natural = img && img.naturalWidth ? (W - 14) * img.naturalHeight / img.naturalWidth + 14 : H * 0.34;  // loading: placeholder
-      fig = Math.min(natural, H * 0.4);
-      figMin = Math.min(natural, H * 0.24);
+      fig = Math.min(natural, H * (reading.density === "min" ? 0.55 : 0.4));
+      figMin = Math.min(natural, H * (reading.density === "full" ? 0.18 : 0.24));
       plate.style.height = fig + "px";
       plate.classList.toggle("crop", natural > fig + 2);
     }
@@ -299,6 +327,12 @@
     let n = CLAMPS.length - 1;
     for (; n > 0; n--) { set(CLAMPS[n]); if (fits(body)) break; }
     set(CLAMPS[n]);
+    // 详读: the three paragraphs come first; the figure gives back height until they are complete
+    if (reading.density === "full" && plate) {
+      set(40);
+      while (!fits(body) && fig > figMin) { fig = Math.max(figMin, fig - 12); plate.style.height = fig + "px"; plate.classList.add("crop"); }
+      if (!fits(body)) { for (n = CLAMPS.length - 1; n > 0; n--) { set(CLAMPS[n]); if (fits(body)) break; } }
+    }
     // still overflowing at 2 lines: let the figure give back height (cropped from the top)
     while (plate && !fits(body) && fig > figMin) {
       fig = Math.max(figMin, fig - 12);
@@ -332,8 +366,9 @@
     }
     // space left over: show the rest of the abstract
     // wide: the rest fills the space under the figure (or, under a panorama figure, the left column)
-    const restFits = () => (wide ? rest.getBoundingClientRect().bottom <= wide.getBoundingClientRect().bottom + 1 : fits(body));
-    if (rest && (wide || fits(body))) {
+    const restInText = rest && rest.parentNode === body;
+    const restFits = () => (wide && !restInText ? rest.getBoundingClientRect().bottom <= wide.getBoundingClientRect().bottom + 1 : fits(body));
+    if (rest && ((wide && !restInText) || fits(body))) {
       rest.style.display = "-webkit-box";
       let lines = wide ? 60 : 30; rest.style.webkitLineClamp = String(lines);
       while (lines >= 2 && !restFits()) { lines -= 1; rest.style.webkitLineClamp = String(lines); }
@@ -447,6 +482,7 @@
         leaveCurrent();
         state.current = id; state.enterTs = Date.now();
         en.target.classList.add("in");
+        const t = en.target; requestAnimationFrame(() => fitCard(t));
         const idx = state.cards.findIndex((c) => c.id === id);
         if (idx >= state.cards.length - 3 && !state.offline) loadMore();
       } else if (!en.isIntersecting) {
@@ -896,7 +932,9 @@
       cats = s.categories.slice(); catsLoaded = true; renderCats();
       $("#s-window").value = String(s.window_days);
       renderStatus(s);
+      renderAbout();
       api("/api/recsys").then(renderRecsys).catch(() => { $("#s-recsys").textContent = "—"; });
+      renderKeys(s);
       api("/api/translate/info").then(renderTranslate).catch(() => { $("#s-tr-usage").textContent = "—"; });
       if (!native && !phone) api("/api/connect").then(renderConnect).catch(() => {});
     } catch { $("#s-status").textContent = "连不上电脑端"; }
@@ -907,7 +945,31 @@
       $("#s-save-server").textContent = "重新配对 / 换一台电脑";
     }
   }
+  // which keys are saved (last 4 characters) and how much of the OpenAlex budget is used
+  function renderKeys(s) {
+    const k = s.keys || {};
+    for (const [id, v] of [["openalex", k.openalex], ["s2", k.s2], ["deepl", k.deepl]]) {
+      const el = $("#k-" + id); if (!el) continue;
+      el.innerHTML = v ? `<b>已保存</b> <code>${esc(v)}</code> · 要换就填新的再保存` : "<span>未设置</span>";
+      el.classList.toggle("on", !!v);
+    }
+    const u = s.openalex_usage; if (!u) return;
+    const srv = u.server && (u.server.remaining || u.server.limit)
+      ? `<br>OpenAlex 报告：剩余 ${esc(u.server.remaining ?? "?")}${u.server.limit ? ` / ${esc(u.server.limit)}` : ""}（${esc(u.server.at || "")}）` : "";
+    $("#s-oa-usage").innerHTML = `今天已用 ${u.used} / ${u.cap} 次请求（每次补 ${u.papers_per_request} 篇）` +
+      (u.has_key ? " · 用你的 key" : " · 没有 key，用共享免费额度") + srv;
+  }
+  $("#s-oa-check").addEventListener("click", async () => {
+    $("#s-oa-usage").textContent = "正在检查…";
+    const typed = $("#s-oakey").value.trim();
+    try {
+      const r = await api("/api/openalex/check", { method: "POST", body: typed ? { key: typed } : {} });
+      const st = await api("/api/status"); renderKeys(st);
+      $("#s-oa-usage").innerHTML = (r.ok ? (typed ? "这个 key 可以用（还没保存，点下面「保存」）<br>" : "key 正常<br>") : `<b>${esc(r.error)}</b><br>`) + $("#s-oa-usage").innerHTML;
+    } catch (e) { $("#s-oa-usage").textContent = "检查失败：" + e.message; }
+  });
   function renderStatus(s) {
+    renderKeys(s);
     const j = s.job || {};
     const st = j.state === "running" ? "同步中 · " + esc(j.step) + " " + esc(j.ingest || "") + " " + esc(j.step === "embedding" ? j.embed : j.step === "Semantic Scholar" ? j.s2 : j.step === "OpenAlex" ? j.openalex : "")
       : j.state === "error" ? "出错 " + esc(j.last_error) : "空闲";
@@ -956,7 +1018,7 @@
     try {
       await api("/api/config", { method: "PUT", body }); $("#s-deepl").value = "";
       state.cards.forEach((c) => { c._tr = null; });
-      toast("已保存"); renderTranslate(await api("/api/translate/info"));
+      toast("已保存"); renderTranslate(await api("/api/translate/info")); renderKeys(await api("/api/status"));
     } catch (e) { toast("保存失败：" + e.message); }
   });
     function renderRecsys(r) {
@@ -965,10 +1027,77 @@
     $("#s-recsys").innerHTML = (ints.length
       ? ints.map((x) => `· ${esc(x.label || "未命名")} <span class="muted">${x.papers} 篇</span>`).join("<br>")
       : "还在了解你：多刷几篇，看得久的、点开图或精读的会被记住") +
-      `<br>你平时每篇看 ${esc(String(r.median_dwell))} 秒；快速划过的会少推`;
+      `<br>已记录 ${esc(String(r.signals || 0))} 篇论文的反馈`;
   }
+  // 关于与更新: the desktop app installs updates itself; phones and browsers show the computer's version
+  const desk = () => (window.pywebview && window.pywebview.api && window.pywebview.api.check_update) ? window.pywebview.api : null;
+  async function renderAbout() {
+    try { $("#s-version").textContent = (await api("/api/ping")).version || "—"; } catch { /* offline */ }
+    if (desk()) {
+      $("#s-update").textContent = "点「检查更新」看看有没有新版本";
+      $("#s-check-update").classList.remove("hidden");
+    } else {
+      $("#s-update").innerHTML = native || phone
+        ? "手机上看到的是电脑里的 PaperScroll：在电脑的 PaperScroll 里更新，手机这边自动用上新界面"
+        : `新版本在 <a href="https://github.com/yanggoumao2/paperscroll/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>`;
+      $("#s-check-update").classList.add("hidden");
+    }
+    $("#s-do-update").classList.add("hidden");
+  }
+  $("#s-check-update").addEventListener("click", async () => {
+    const d = desk(); if (!d) return;
+    $("#s-update").textContent = "正在检查…";
+    const r = await d.check_update();
+    if (r.error) { $("#s-update").textContent = r.error; return; }
+    if (!r.newer) { $("#s-update").textContent = `已经是最新版本（${r.current}）`; return; }
+    $("#s-update").textContent = `有新版本 ${r.latest}（当前 ${r.current}）`;
+    $("#s-do-update").classList.toggle("hidden", !r.can_install);
+    if (!r.can_install) $("#s-update").innerHTML += `<br>请到 <a href="https://github.com/yanggoumao2/paperscroll/releases/latest" target="_blank" rel="noopener">GitHub</a> 下载`;
+  });
+  $("#s-do-update").addEventListener("click", async () => {
+    const d = desk(); if (!d) return;
+    $("#s-do-update").disabled = true;
+    const tick = setInterval(async () => {
+      const u = await d.update_progress();
+      $("#s-update").textContent = u.state === "downloading" ? `正在下载 ${Math.round(u.progress * 100)}%`
+        : u.state === "installing" ? "下载完成，正在安装，PaperScroll 会关闭并自动重新打开…" : "正在准备…";
+    }, 500);
+    const r = await d.update_now();
+    if (!r.ok) { clearInterval(tick); $("#s-update").textContent = "更新没有完成：" + r.error; $("#s-do-update").disabled = false; }
+  });
+
+  $("#s-recsys-reset").addEventListener("click", async () => {
+    if (!confirm("清空推荐系统从你的阅读中学到的东西（看图、精读、快速划走、「不想看」标记），从你写的课题重新开始？\n喜欢、收藏、笔记会保留。")) return;
+    try {
+      await api("/api/recsys/reset", { method: "POST" });
+      toast("已重置，接下来按你的课题重新推荐");
+      api("/api/recsys").then(renderRecsys).catch(() => {});
+      refreshFeed(true);
+    } catch (e) { toast("重置失败：" + e.message); }
+  });
+  const CAT_EN = Object.fromEntries((window.ARXIV_CATS || []).flatMap((g) => g.items.map(([k, en]) => [k, en])));
+  // a topic written from the categories alone (when the user leaves it empty)
+  const topicFromCats = (cs) => [...new Set(cs.map((k) => CAT_EN[k]).filter(Boolean))].slice(0, 6).join("; ");
+  // suggested topics for these categories: examples of the fields that overlap them most
+  function topicSuggestions(cs) {
+    const set = new Set(cs);
+    return (window.ARXIV_FIELDS || []).map((f) => [f, f.cats.filter((k) => set.has(k)).length / f.cats.length])
+      .filter(([, o]) => o > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).flatMap(([f]) => f.ex);
+  }
+  function renderTopicSugg() {
+    const host = $("#s-topic-sugg"); if (!host) return;
+    const ex = [...new Set(topicSuggestions(cats))].slice(0, 12);
+    host.innerHTML = ex.map((x) => `<button>${esc(x)}</button>`).join("") + `<button class="auto">按类目自动生成</button>`;
+  }
+  $("#s-topic-sugg").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const t = $("#s-topic");
+    if (b.classList.contains("auto")) t.value = topicFromCats(cats);
+    else t.value = t.value.trim() ? t.value.trim() + "; " + b.textContent : b.textContent;
+  });
   const CAT_NAMES = Object.fromEntries((window.ARXIV_CATS || []).flatMap((g) => g.items.map(([k, , zh]) => [k, zh])));
   function renderCats() {
+    renderTopicSugg();
     $("#s-cats").innerHTML = cats.map((c, i) => `<span class="chip"><b>${esc(c)}</b>${CAT_NAMES[c] ? `<span class="cn">${esc(CAT_NAMES[c])}</span>` : ""}<button data-i="${i}" aria-label="删除 ${esc(c)}">×</button></span>`).join("");
   }
   // all arXiv categories by field, searchable in Chinese, English or by code
@@ -983,13 +1112,13 @@
       <div class="cp-jump">${(window.ARXIV_CATS || []).map((g, i) => `<button data-g="${i}">${esc(g.zh)}</button>`).join("")}</div>
       <input id="cp-q" placeholder="搜索：机器人 / robotics / cs.RO" autocomplete="off">
       <div id="cp-list" class="cat-picker"></div>
-      <div class="cp-done"><span id="cp-n" class="muted"></span><button class="btn" id="cp-ok">完成</button></div>`);
+      <div class="cp-done"><span id="cp-n" class="muted"></span><button class="btn ghost small" id="cp-clear">全部清空</button><button class="btn" id="cp-ok">完成</button></div>`);
     const list = $("#cp-list");
     const draw = () => {
       const q = $("#cp-q").value.trim().toLowerCase();
       list.innerHTML = (window.ARXIV_CATS || []).map((g, gi) => {
         const items = g.items.filter(([k, en, zh]) => !q || k.toLowerCase().includes(q) || en.toLowerCase().includes(q) || zh.includes(q));
-        return items.length ? `<section id="cp-g${gi}"><h4>${esc(g.zh)}<span>${esc(g.en)}</span></h4>${items.map(([k, en, zh]) =>
+        return items.length ? `<section id="cp-g${gi}"><h4>${esc(g.zh)}<span>${esc(g.en)}</span><em class="cp-bulk"><button data-all="${gi}">全选</button><button data-none="${gi}">清空</button></em></h4>${items.map(([k, en, zh]) =>
           `<label class="cp-item"><input type="checkbox" value="${esc(k)}" ${cats.includes(k) ? "checked" : ""}><code>${esc(k)}</code><span class="zh">${esc(zh)}</span><span class="en">${esc(en)}</span></label>`).join("")}</section>` : "";
       }).join("") || `<p class="empty">没有匹配的类目</p>`;
       $("#cp-n").textContent = `已选 ${cats.length} 个`;
@@ -1008,6 +1137,15 @@
       draw(); renderCats();
       toast(added ? `已加入 ${f.name} 的 ${added} 个类目${f.sparse ? "（这个领域不少论文不在 arXiv 上）" : ""}` : `${f.name} 的类目都已选上`);
     });
+    list.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-all], button[data-none]"); if (!b) return;
+      e.preventDefault();
+      const codes = [...$$(`#cp-g${b.dataset.all ?? b.dataset.none} input[type=checkbox]`, list)].map((x) => x.value);
+      if (b.dataset.all !== undefined) codes.forEach((k) => { if (!cats.includes(k)) cats.push(k); });
+      else cats = cats.filter((k) => !codes.includes(k));
+      draw(); renderCats();
+    });
+    $("#cp-clear").addEventListener("click", () => { cats = []; draw(); renderCats(); });
     list.addEventListener("change", (e) => {
       const k = e.target.value; if (!k) return;
       if (e.target.checked) { if (!cats.includes(k)) cats.push(k); } else cats = cats.filter((x) => x !== k);
@@ -1023,6 +1161,7 @@
     refreshFeed(true); showView("feed");
   });
   $("#s-save-lib").addEventListener("click", async () => {
+    if (!cats.length) { toast("至少选一个类目"); return; }
     const body = { categories: cats, window_days: +$("#s-window").value };
     const key = $("#s-s2key").value.trim(); if (key) body.s2_api_key = key;
     const oak = $("#s-oakey").value.trim(); if (oak) body.openalex_api_key = oak;
@@ -1040,7 +1179,7 @@
   });
   $("#s-density").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; reading.density = b.dataset.v; ls.set("density", reading.density); applyReading(); rerenderCards(); });
   $("#s-theme").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; reading.theme = b.dataset.v; ls.set("theme", reading.theme); applyReading(); });
-  $("#s-font").addEventListener("input", (e) => { reading.font = +e.target.value; ls.set("font", reading.font); applyReading(); requestAnimationFrame(refitAll); });
+  $("#s-font").addEventListener("input", (e) => { reading.font = +e.target.value; ls.set("font", reading.font); applyReading(); requestAnimationFrame(refitAll); $("#s-font-v").textContent = reading.font + "px"; });
 
   // ---------------------------------------------------------------- navigation
   function showView(v) {
@@ -1119,11 +1258,15 @@
       };
       $("#onboard").classList.remove("hidden");
       $("#o-go").onclick = async () => {
-        const topic = $("#o-topic").value.trim();
-        if (!topic) { toast("先写一句你的研究方向"); return; }
+        let topic = $("#o-topic").value.trim();
+        let categories = null;
         if (picked.size) {   // the field decides which arXiv categories are synced (before the first sync starts)
-          const categories = [...new Set([...picked].flatMap((i) => FIELDS[i].cats))];
+          categories = [...new Set([...picked].flatMap((i) => FIELDS[i].cats))];
           await api("/api/config", { method: "PUT", body: { categories } });
+        }
+        if (!topic) {        // nothing written: start from the categories, the feed then learns from what you like
+          const cs = categories || (await api("/api/status")).categories;
+          topic = topicFromCats(cs);
         }
         await api("/api/profile", { method: "PUT", body: { topic, keywords: $("#o-keywords").value, prefs: readPrefs($("#o-prefs")) } });
         $("#onboard").classList.add("hidden");

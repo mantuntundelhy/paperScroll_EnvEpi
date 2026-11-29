@@ -20,6 +20,21 @@ PaperScroll is actively maintained; this file lists user-visible changes. Dates 
   flagged.
 - Papers from categories you no longer follow are not recommended any more (they used to stay in the feed until
   they aged out); liked / saved / annotated ones are kept. Categories added during a sync are fetched right after it.
+- Every card fills the page and has a picture: landscape figures span the spread and get the room the text
+  does not need, the rest of the abstract goes under the figure or into the text column (whichever has room),
+  short paragraphs spread over the column; papers without a usable figure show the first page of their PDF
+  (pypdfium2, marked 论文首页).
+- Reading options all do something: 详读 lets the figure give way so the text is complete (it was identical to
+  标准), 精简 gives the figure more room, the font size is no longer undone by the page filling.
+- Recommender: dwell time is no longer used (a screen left on while you are away looked like interest); quick
+  swipes still count slightly against a paper. Settings → 重置推荐系统 forgets the learned history (likes, saves,
+  notes stay).
+- Topic suggestions from your categories (first run and Settings → 我的课题); an empty topic is written from the
+  categories. Category picker: 全选 / 清空 per field and 全部清空.
+- Settings show which API keys are saved (last 4 characters), today's OpenAlex usage and what OpenAlex reports;
+  "检查 OpenAlex key 和额度" tests a key before saving.
+- Desktop app updates itself: tray menu or Settings → 关于与更新 downloads the new installer from GitHub,
+  checks size and SHA-256, installs silently and reopens; the library is kept.
 - Settings → 手机连接 was hidden in the desktop app's window (it counted as an installed web app); it now shows on
   every computer and only hides on phones and tablets.
 

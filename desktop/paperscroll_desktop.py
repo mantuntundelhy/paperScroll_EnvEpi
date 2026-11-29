@@ -180,6 +180,7 @@ class DesktopApi:
 
     def __init__(self):
         self._window = None   # underscore: pywebview does not expose it to the page
+        self._on_update_started = None
 
     def save_file(self, name: str, text: str) -> bool:
         import webview
@@ -193,6 +194,20 @@ class DesktopApi:
     def open_url(self, url: str) -> None:
         if str(url).startswith(("http://", "https://")):
             webbrowser.open(url)
+
+    def check_update(self) -> dict:
+        rel = latest_release()
+        if not rel:
+            return {"current": __version__, "error": "连不上 GitHub，稍后再试"}
+        return {"current": __version__, "latest": rel["tag"], "newer": rel["newer"],
+                "can_install": bool(rel["installer"]) and sys.platform == "win32" and FROZEN}
+
+    def update_now(self) -> dict:
+        err = install_update(self._on_update_started)
+        return {"ok": err is None, "error": err}
+
+    def update_progress(self) -> dict:
+        return dict(UPDATE)
 
 
 class NativeWindow:
@@ -335,17 +350,85 @@ def set_autostart(on: bool) -> None:
 
 # ------------------------------------------------------------------ updates
 
-def newer_release() -> str | None:
-    """Tag of a newer GitHub release, if any (checked once at start; failures are ignored)."""
+def _as_tuple(v: str) -> tuple:
+    return tuple(int(x) for x in v.split(".")[:3] if x.isdigit())
+
+
+def latest_release() -> dict | None:
+    """The latest GitHub release: {'tag', 'newer', 'installer': {'name', 'url', 'size'} | None, 'sums'}.
+    None when GitHub cannot be reached (failures are not errors: the app works offline)."""
     try:
         req = urllib.request.Request("https://api.github.com/repos/yanggoumao2/paperscroll/releases/latest",
                                      headers={"User-Agent": "PaperScroll-desktop", "Accept": "application/vnd.github+json"})
-        with urllib.request.urlopen(req, timeout=8) as r:
-            tag = json.loads(r.read()).get("tag_name", "").lstrip("v")
-        as_tuple = lambda v: tuple(int(x) for x in v.split(".")[:3] if x.isdigit())   # noqa: E731
-        return tag if tag and as_tuple(tag) > as_tuple(__version__) else None
+        with urllib.request.urlopen(req, timeout=10) as r:
+            rel = json.loads(r.read())
     except Exception:
         return None
+    tag = (rel.get("tag_name") or "").lstrip("v")
+    assets = rel.get("assets") or []
+    setup = next((a for a in assets if a.get("name", "").startswith("PaperScroll-Setup-") and a["name"].endswith(".exe")), None)
+    sums = next((a for a in assets if a.get("name") == "SHA256SUMS.txt"), None)
+    return {"tag": tag, "newer": bool(tag) and _as_tuple(tag) > _as_tuple(__version__),
+            "installer": {"name": setup["name"], "url": setup["browser_download_url"], "size": setup.get("size")} if setup else None,
+            "sums": sums["browser_download_url"] if sums else None}
+
+
+def newer_release() -> str | None:
+    rel = latest_release()
+    return rel["tag"] if rel and rel["newer"] else None
+
+
+UPDATE = {"state": "idle", "progress": 0.0, "error": None}
+
+
+def install_update(on_started=None) -> str | None:
+    """Download the newest installer, check its size and SHA-256, start it silently (it closes this app, installs
+    over it and opens it again) and call on_started(). Returns an error message, or None when the installer runs.
+    The library in the data folder is not touched by the installer, so nothing is rebuilt."""
+    import hashlib
+    import tempfile
+    if sys.platform != "win32" or not FROZEN:
+        return "自动更新只支持 Windows 安装版，请到 GitHub 下载新版"
+    UPDATE.update(state="checking", progress=0.0, error=None)
+    rel = latest_release()
+    if not rel:
+        UPDATE.update(state="error", error="连不上 GitHub"); return UPDATE["error"]
+    if not rel["newer"]:
+        UPDATE.update(state="idle"); return "已经是最新版本"
+    a = rel["installer"]
+    if not a:
+        UPDATE.update(state="error", error="新版本没有 Windows 安装包"); return UPDATE["error"]
+    dest = Path(tempfile.gettempdir()) / a["name"]
+    try:
+        UPDATE["state"] = "downloading"
+        h = hashlib.sha256()
+        req = urllib.request.Request(a["url"], headers={"User-Agent": "PaperScroll-desktop"})
+        with urllib.request.urlopen(req, timeout=60) as r, open(dest, "wb") as f:
+            total, got = a.get("size") or int(r.headers.get("Content-Length") or 0), 0
+            while chunk := r.read(1 << 16):
+                f.write(chunk); h.update(chunk); got += len(chunk)
+                if total:
+                    UPDATE["progress"] = got / total
+        if a.get("size") and got != a["size"]:
+            raise RuntimeError(f"下载不完整（{got} / {a['size']} 字节）")
+        if rel["sums"]:
+            req = urllib.request.Request(rel["sums"], headers={"User-Agent": "PaperScroll-desktop"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                want = {ln.split()[-1]: ln.split()[0] for ln in r.read().decode().splitlines() if len(ln.split()) == 2}
+            if a["name"] in want and want[a["name"]].lower() != h.hexdigest():
+                raise RuntimeError("安装包校验失败（SHA-256 不一致），已放弃")
+        UPDATE["state"] = "installing"
+        flags = 0x00000008 | 0x00000200 | 0x08000000   # DETACHED_PROCESS | NEW_PROCESS_GROUP | NO_WINDOW
+        subprocess.Popen([str(dest), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/UPDATE=1"],
+                         creationflags=flags, close_fds=True)
+        log.info("update %s -> %s: installer started", __version__, rel["tag"])
+    except Exception as ex:
+        log.exception("update failed")
+        UPDATE.update(state="error", error=str(ex) or repr(ex))
+        return UPDATE["error"]
+    if on_started:
+        on_started()
+    return None
 
 
 # ------------------------------------------------------------------ tray
@@ -358,7 +441,7 @@ def _icon_image():
     return Image.new("RGB", (64, 64), (194, 59, 34))
 
 
-def make_tray(show, quit_):
+def make_tray(show, quit_, update_started=None):
     """show(frag) opens the window (frag '#connect' for pairing); quit_() ends the app."""
     import pystray
     from pystray import Menu, MenuItem as Item
@@ -385,18 +468,27 @@ def make_tray(show, quit_):
         Menu.SEPARATOR,
         Item("开机时自动启动", toggle_autostart, checked=lambda _i: autostart_enabled()),
         Item("打开数据文件夹", open_data),
-        Item(lambda _i: f"有新版本 {update['tag']}，去下载" if update["tag"] else f"版本 {__version__}",
-             lambda: webbrowser.open(RELEASES), enabled=lambda _i: bool(update["tag"])),
+        Item(lambda _i: f"更新到 {update['tag']}（论文库保留）" if update["tag"] else f"版本 {__version__}",
+             lambda: run_update(), enabled=lambda _i: bool(update["tag"])),
         Menu.SEPARATOR,
         Item("退出", lambda: quit_()),
     )
+    def run_update():
+        def work():
+            icon.notify("正在下载新版本，装好后会自动重新打开", APP)
+            err = install_update(update_started)
+            if err:
+                icon.notify(f"更新没有完成：{err}", APP)
+                webbrowser.open(RELEASES)
+        threading.Thread(target=work, daemon=True).start()
+
     icon = pystray.Icon(APP, _icon_image(), f"{APP} · 运行中", menu)
 
     def later():
         update["tag"] = newer_release()
         if update["tag"]:
             icon.update_menu()
-            icon.notify(f"PaperScroll {update['tag']} 已发布，点托盘菜单去下载", APP)
+            icon.notify(f"PaperScroll {update['tag']} 已发布：托盘菜单或「设置 → 关于」里一键更新", APP)
     threading.Thread(target=later, daemon=True).start()
     return icon
 
@@ -430,7 +522,8 @@ def main() -> None:
         def quit_():
             icon.stop()
             window.quit()
-        icon = make_tray(show, quit_)
+        icon = make_tray(show, quit_, update_started=lambda: threading.Timer(0.5, quit_).start())
+        window.api._on_update_started = lambda: threading.Timer(1.5, quit_).start()
         window.on_hide = lambda: icon.notify("PaperScroll 还在后台运行，手机可以继续连接。从右下角托盘图标打开或退出。", APP)
         try:
             icon.run_detached()
@@ -444,7 +537,7 @@ def main() -> None:
         def quit_():
             server.should_exit = True
             icon.stop()
-        icon = make_tray(show, quit_)
+        icon = make_tray(show, quit_, update_started=lambda: threading.Timer(0.5, quit_).start())
         try:
             icon.run()
         except Exception:   # no tray available (some Linux desktops): keep serving until killed

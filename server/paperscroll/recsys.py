@@ -1,9 +1,10 @@
 """Recommender v2, modelled on how short-video feeds work (public descriptions of TikTok's "For You" feed and
 ByteDance's Monolith paper), scaled down to one user on one machine:
 
-1. Implicit feedback: every card's dwell time is compared with *your* usual dwell; quick skips count slightly
-   against a paper, long reads, opening the figure / close reading / links count for it; likes, saves and notes
-   count most. Older feedback fades (half-life 14 days).
+1. Implicit feedback: how long a card stays on screen is NOT used (the screen may just have been left on while you
+   were away). What counts: opening the figure, close reading, links and sharing count for a paper; swiping past it
+   within 1.5 s counts slightly against it; likes, saves and notes count most; "not interested" counts against it.
+   Older feedback fades (half-life 14 days). Settings → 重置推荐 clears the learned history.
 2. Multiple interests: papers you engaged with are clustered (weighted spherical k-means); each cluster is a
    separate retrieval channel, so two unrelated interests are not averaged into a vector that matches neither.
 3. Several recall channels: every interest, your written topic/keywords, the current session, authors you liked,
@@ -89,11 +90,10 @@ def load_feedback(before: float | None = None) -> dict:
     session: list[tuple[float, str, float]] = []
     for t, pid, kind, dwell in evs:
         r = 0.0
-        if kind == "skip":
-            r = -0.4
-        elif kind == "view":
-            d = min(float(dwell or SKIP_S), DWELL_CAP)
-            r = float(np.clip(0.3 + 0.6 * math.log(d / med), -0.3, 1.5))
+        if kind == "skip":    # swiped away almost at once: an active "not this"
+            r = -0.3
+        elif kind == "view":  # stayed on screen: says nothing (the reader may have walked away)
+            continue
         elif kind in ENGAGE and engaged[(pid, kind)] < 2:
             engaged[(pid, kind)] += 1
             r = ENGAGE[kind]

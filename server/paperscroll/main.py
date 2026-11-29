@@ -152,6 +152,9 @@ def status():
             "job": jobs.STATUS, "categories": cfg["categories"], "window_days": cfg["window_days"],
             "sync_times": cfg["sync_times"], "has_s2_key": bool(cfg.get("s2_api_key")),
             "has_openalex_key": bool(cfg.get("openalex_api_key")), "has_deepl_key": bool(cfg.get("deepl_api_key")),
+            # only the last 4 characters, so you can see which key is saved (every request here is from a paired device)
+            "keys": {k: _tail(cfg.get(f"{k}_api_key")) for k in ("openalex", "s2", "deepl")},
+            "openalex_usage": _oa_usage(),
             "translate_lang": cfg.get("translate_lang", "ZH-HANS"), "oa_enriched": oa, "web_version": web_version()}
 
 
@@ -165,6 +168,26 @@ class ConfigIn(BaseModel):
 
 
 CAT_RE = re.compile(r"^[a-z\-]+(\.[A-Za-z\-]+)?$")
+
+
+def _tail(v: str | None) -> str | None:
+    v = (v or "").strip()
+    return ("••••" + v[-4:]) if len(v) >= 8 else ("••••" if v else None)
+
+
+def _oa_usage() -> dict:
+    from . import openalex
+    return openalex.usage()
+
+
+class KeyCheckIn(BaseModel):
+    key: str | None = None
+
+
+@app.post("/api/openalex/check")
+def openalex_check(k: KeyCheckIn):
+    from . import openalex
+    return openalex.check_key(k.key)
 
 
 @app.put("/api/config")
@@ -289,6 +312,16 @@ def connect_info():
     """Addresses a phone can use to reach this computer (Tailscale / LAN), for the 手机连接 section."""
     from . import connect
     return connect.addresses()
+
+
+@app.post("/api/recsys/reset")
+def recsys_reset():
+    """Forget what the recommender learned from your reading (events and "not interested" marks). Likes, saves,
+    notes and your topic stay; they are yours to change in 书房 / 设置."""
+    with db.writer() as w:
+        n = w.execute("DELETE FROM events").rowcount
+        h = w.execute("UPDATE interactions SET hidden=0 WHERE hidden=1").rowcount
+    return {"ok": True, "events": n, "unhidden": h}
 
 
 @app.post("/api/reset_seen")

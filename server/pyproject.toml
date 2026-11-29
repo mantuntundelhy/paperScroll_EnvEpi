@@ -9,4 +9,5 @@ dependencies = [
   "numpy>=1.26",
   "fastembed>=0.4",
   "zeroconf>=0.132",
+  "pypdfium2>=4.30",       # first page of the PDF when a paper has no figure
 ]

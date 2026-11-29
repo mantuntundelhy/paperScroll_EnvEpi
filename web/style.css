@@ -399,7 +399,7 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #s-cat-pick { align-self: flex-start; }
 .cat-picker { margin: 12px 0 70px; }
 .cat-picker section { margin-bottom: 14px; }
-.cat-picker h4 { position: sticky; top: -6px; z-index: 1; margin: 0; padding: 8px 0 6px; background: var(--paper); font-family: var(--serif);
+.cat-picker h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 0 6px; background: var(--paper); font-family: var(--serif);
   font-size: 19px; font-weight: 600; border-bottom: 1.5px solid var(--ink); }
 .cat-picker h4 span { font-family: var(--mono); font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: .04em; margin-left: 10px; }
 .cp-item { display: grid; grid-template-columns: 22px 132px 1fr; gap: 2px 10px; align-items: baseline; padding: 9px 2px;
@@ -458,10 +458,13 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .spread.nofig { grid-template-columns: minmax(0, 860px); }
   .col-fig { min-height: 0; overflow: hidden; position: relative; display: flex; flex-direction: column; gap: 16px; }
   .col-fig .plate { margin: 0; }
-  .col-fig .rest { border-top: 0; padding-top: 0; columns: 1; }
+  .col-fig .rest { border-top: 0; padding-top: 0; }
   .col-text .meta { padding-top: 12px; border-top: 1px solid var(--rule); }
   .col-text .meta .byline { white-space: normal; }
   .wide .g-row { font-size: calc(var(--fs) * 1.1); line-height: 1.52; }
+  .wide .rest { line-height: 1.5; }
+  /* short text: the paragraphs spread over the column instead of leaving a hole above the authors */
+  .col-text .glance { flex: 1 0 auto; justify-content: space-evenly; gap: 14px; }
   /* panorama figure: across the spread, then rest of the abstract | problem/method/result */
   .spread.pano { grid-template-rows: auto minmax(0, 1fr); row-gap: 22px; }
   .spread.pano .col-fig { display: contents; }
@@ -534,3 +537,24 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .cp-jump button { font-size: 14px; color: var(--ink); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; padding: 3px 0; }
 .cp-jump button:hover { text-decoration-color: var(--red); }
 .cat-picker section { scroll-margin-top: 36px; }
+.cp-bulk { margin-left: auto; float: right; font-style: normal; display: inline-flex; gap: 6px; }
+.cp-bulk button { font-family: var(--sans); font-size: 12.5px; font-weight: 400; color: var(--ink-2); border: 1px solid var(--rule);
+  border-radius: 999px; padding: 2px 10px; background: var(--plate); }
+.cp-bulk button:hover { border-color: var(--ink); }
+.cp-done #cp-n { margin-right: auto; }
+.ob-examples button.auto { font-family: var(--sans); font-style: normal; border-style: solid; border-color: var(--ink-2); color: var(--ink); }
+
+/* a PDF's first page standing in for a missing figure */
+.page-tag { position: absolute; z-index: 2; left: 8px; top: 8px; font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em;
+  background: var(--ink); color: var(--paper); padding: 2px 7px; border-radius: 2px; }
+.key-state { font-size: 12.5px; color: var(--muted); margin-top: -4px; }
+.key-state.on { color: var(--ink-2); }
+.key-state b { color: #2f7a3e; font-weight: 700; }
+.key-state code { font-family: var(--mono); font-size: 12px; background: var(--paper-2); padding: 1px 5px; }
+.font-v { font-family: var(--mono); font-size: 12px; color: var(--ink-2); min-width: 40px; }
+/* category picker: no top padding on the scrolling sheet, so a stuck group header sits flush with its top edge
+   (with padding, rows scrolled past showed through the gap above the header) */
+.sheet-body:has(.cat-picker) { padding-top: 0; }
+.sheet-body:has(.cat-picker) #sheet-content > h3 { margin-top: 24px; }
+.measuring .col-text .glance { flex: none !important; }
+:root[data-density="full"] .meta .byline { white-space: normal; }

@@ -39,6 +39,7 @@ The desktop build packs a Python runtime and the server's dependencies with PyIn
 | python-zeroconf | LGPL-2.1-or-later — shipped as unmodified `.py` files in `_internal/zeroconf/`, which you may replace |
 | pystray | LGPL-3.0 — shipped as unmodified `.py` files in `_internal/pystray/`, which you may replace |
 | pywebview (app window) | BSD-3-Clause |
+| pypdfium2 / PDFium (first PDF page as the picture of papers without a figure) | Apache-2.0 or BSD-3-Clause / BSD-3-Clause |
 | pythonnet, clr-loader, bottle, proxy_tools | MIT |
 | Microsoft WebView2 SDK (`Microsoft.Web.WebView2.*.dll`, `WebView2Loader.dll`) | BSD-style license from Microsoft; the WebView2 *runtime* itself is part of Windows and not bundled |
 | PyInstaller bootloader | GPL-2.0 with an exception that allows distributing it with any program |

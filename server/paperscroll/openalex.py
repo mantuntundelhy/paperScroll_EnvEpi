@@ -6,6 +6,7 @@ batches of 50 DOIs, cap our own daily request count, stop as soon as the server 
 low, and pick up where we left off on the next run."""
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -48,6 +49,47 @@ def _budget() -> tuple[str, int]:
     return today, int(db.kv_get("oa_count") or 0)
 
 
+def _remember_limits(r) -> None:
+    """What OpenAlex itself reports about the budget (shown in Settings)."""
+    lim, rem = r.headers.get("X-RateLimit-Limit"), r.headers.get("X-RateLimit-Remaining")
+    if lim or rem:
+        db.kv_set("oa_limits", json.dumps({"limit": lim, "remaining": rem,
+                                           "at": datetime.now().isoformat(timespec="minutes")}))
+
+
+def usage() -> dict:
+    """Today's own request count, our cap, and OpenAlex's last reported budget."""
+    cfg = config.load()
+    key = (cfg.get("openalex_api_key") or "").strip()
+    _, used = _budget()
+    try:
+        lim = json.loads(db.kv_get("oa_limits") or "null")
+    except ValueError:
+        lim = None
+    return {"used": used, "cap": DAILY_CAP_KEY if key else DAILY_CAP_NOKEY, "papers_per_request": BATCH,
+            "has_key": bool(key), "server": lim}
+
+
+def check_key(key: str | None = None) -> dict:
+    """One minimal request: is the key accepted, and what budget does OpenAlex report?"""
+    key = (key if key is not None else config.load().get("openalex_api_key") or "").strip()
+    params = {"per-page": 1, "select": "id"}
+    if key:
+        params["api_key"] = key
+    try:
+        r = httpx.get(URL, params=params, timeout=20, follow_redirects=True)
+    except Exception as ex:
+        return {"ok": False, "error": f"连不上 OpenAlex：{ex!r}"}
+    _remember_limits(r)
+    if r.status_code in (401, 403):
+        return {"ok": False, "error": "OpenAlex 不接受这个 key（401/403）"}
+    if r.status_code == 429:
+        return {"ok": False, "error": "今日额度已用完（429）", **usage()}
+    if r.status_code != 200:
+        return {"ok": False, "error": f"HTTP {r.status_code}"}
+    return {"ok": True, **usage()}
+
+
 def enrich_pending(stop_event, status) -> int:
     cfg = config.load()
     key = (cfg.get("openalex_api_key") or "").strip()
@@ -84,6 +126,7 @@ def enrich_pending(stop_event, status) -> int:
                 return done
             used += 1
             db.kv_set("oa_count", str(used))
+            _remember_limits(r)
             if r.status_code == 429:
                 status["openalex"] = f"OpenAlex 今日共享额度已用完，{done} 篇已补；明天继续"
                 return done

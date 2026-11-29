@@ -342,7 +342,8 @@ def card(row, inter=None) -> dict:
         "has_fig": row["fig_state"] == 1,
         "fig_state": row["fig_state"],
         # state 0/3 = not looked up yet / transient error: let the image endpoint try lazily
-        "fig": f"/api/img/{pid}" if row["fig_state"] in (0, 1, 3) else None,
+        "fig": f"/api/img/{pid}",                 # no figure in the HTML: the server sends the PDF's first page
+        "fig_page": row["fig_state"] == 2,
         "arxiv_url": f"https://arxiv.org/abs/{pid}",
         "pdf_url": f"https://arxiv.org/pdf/{pid}",
         "html_url": f"https://arxiv.org/html/{pid}",

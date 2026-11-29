@@ -55,11 +55,18 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\PaperScroll.exe"; Description: "{cm:Launch}"; Flags: nowait postinstall skipifsilent
+; in-app update (silent install started by PaperScroll itself with /UPDATE=1): open it again afterwards
+Filename: "{app}\PaperScroll.exe"; Flags: nowait; Check: IsUpdate
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM PaperScroll.exe /F"; Flags: runhidden; RunOnceId: "StopApp"
 
 [Code]
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
 // the tray menu can switch start-at-login on even if the installer task was not chosen: always clean it up
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin

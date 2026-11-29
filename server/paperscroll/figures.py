@@ -1,4 +1,5 @@
-"""Key figure + affiliations from arXiv's official HTML version, and a resized local image cache."""
+"""Key figure + affiliations from arXiv's official HTML version, and a resized local image cache.
+Papers without a usable figure (no HTML version, or only SVG) get the first page of their PDF as the picture."""
 from __future__ import annotations
 
 import asyncio
@@ -126,12 +127,52 @@ def _safe(pid: str) -> str:
     return re.sub(r"[^0-9A-Za-z._-]", "_", pid)
 
 
+PDF_MAX = 40_000_000
+
+
+def _render_first_page(data: bytes) -> bytes | None:
+    """Page 1 of a PDF as a JPEG (pypdfium2; CPU-bound, run in a thread)."""
+    try:
+        import pypdfium2 as pdfium
+        pdf = pdfium.PdfDocument(data)
+        page = pdf[0]
+        im = page.render(scale=1400 / max(page.get_width(), 1)).to_pil().convert("RGB")
+        page.close(); pdf.close()
+        im.thumbnail((1280, 1700))
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=80, optimize=True)
+        return out.getvalue()
+    except Exception as ex:
+        log.info("pdf render failed: %r", ex)
+        return None
+
+
+async def _pdf_cover(pid: str) -> bytes | None:
+    async with httpx.AsyncClient(headers={"User-Agent": UA}, follow_redirects=True) as client:
+        try:
+            r = await client.get(f"https://arxiv.org/pdf/{pid}", timeout=45)
+            r.raise_for_status()
+        except Exception as ex:
+            log.info("pdf fetch failed %s: %r", pid, ex)
+            return None
+    if not r.content.startswith(b"%PDF") or len(r.content) > PDF_MAX:
+        return None
+    return await asyncio.to_thread(_render_first_page, r.content)
+
+
 async def image_bytes(pid: str) -> bytes | None:
-    """Return a phone-sized JPEG of the key figure, cached on disk."""
+    """Return a phone-sized JPEG of the key figure (or of the PDF's first page), cached on disk."""
     config.FIG_DIR.mkdir(parents=True, exist_ok=True)
     path = config.FIG_DIR / f"{_safe(pid)}.jpg"
     if path.exists():
         return path.read_bytes()
+    data = await _figure(pid) or await _pdf_cover(pid)
+    if data:
+        path.write_bytes(data)
+    return data
+
+
+async def _figure(pid: str) -> bytes | None:
     con = db.connect()
     row = con.execute("SELECT fig_url FROM papers WHERE id=?", (pid,)).fetchone()
     con.close()
@@ -159,7 +200,6 @@ async def image_bytes(pid: str) -> bytes | None:
         im.save(out, "JPEG", quality=82, optimize=True)
         data = out.getvalue()
     except Exception:
-        # SVG or unreadable: give up rather than cache junk
+        # SVG or unreadable: the caller falls back to the PDF's first page
         return None
-    path.write_bytes(data)
     return data
