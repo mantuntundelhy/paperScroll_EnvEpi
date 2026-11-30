@@ -196,4 +196,4 @@ OpenAlex / DeepL key、重置推荐系统。
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 Kunyu Yang。论文元数据、摘要和图片版权归原作者和出版方所有；本软件只在本地缓存，供个人阅读。
+[MIT](LICENSE) © 2026 Kunyu Yang（PaperScroll 原版）、mantuntundelhy（环境流行病学版）。论文元数据、摘要和图片版权归原作者和出版方所有；本软件只在本地缓存，供个人阅读。

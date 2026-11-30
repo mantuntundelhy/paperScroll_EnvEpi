@@ -214,5 +214,5 @@ Adapted from [PaperScroll](https://github.com/yanggoumao2/paperscroll) by Kunyu 
 
 ## License
 
-[MIT](LICENSE) © 2026 Kunyu Yang. Paper metadata, abstracts and figures belong to their authors and publishers;
+[MIT](LICENSE) © 2026 Kunyu Yang (original PaperScroll) and mantuntundelhy (environmental epidemiology edition). Paper metadata, abstracts and figures belong to their authors and publishers;
 this software only caches them locally for personal reading.
