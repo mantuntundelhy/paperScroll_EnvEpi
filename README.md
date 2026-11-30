@@ -220,27 +220,9 @@ Optional free API keys make enrichment faster:
 - [ ] Native iOS shell (needs a Mac and an Apple developer account — contributions welcome)
 - [ ] bioRxiv and other preprint servers; author / venue follow lists
 
-Suggestions are welcome — open an issue, or pick an item and send a pull request.
-
-## Contributing
-
-PaperScroll is open to everyone: bug fixes, better designs, new paper sources, docs.
-Have a better approach? Open an issue to discuss it, then fork the repository and send a pull request —
-every merged pull request makes you a contributor. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and
-how to make sure you are credited. For anything else, contact **Kunyu Yang** at **kyyang26@m.fudan.edu.cn**.
-
-<a href="https://github.com/yanggoumao2/paperscroll/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=yanggoumao2/paperscroll" alt="Contributors">
-</a>
-
 ## Acknowledgements
 
-Inspired by [PaperDance](https://paperdance.org); PaperScroll is an independent project and not affiliated with it.
-Data from [arXiv](https://arxiv.org) (thank you to arXiv for use of its open access interoperability),
-[OpenAlex](https://openalex.org) and [Semantic Scholar](https://www.semanticscholar.org).
-Venue levels from the [CCF recommended list](https://www.ccf.org.cn/) via
-[CCFrank4dblp](https://github.com/WenyanLiu/CCFrank4dblp) and the [CORE rankings](https://portal.core.edu.au/conf-ranks/).
-Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Adapted from [PaperScroll](https://github.com/yanggoumao2/paperscroll) by Kunyu Yang (MIT License).
 
 ## License
 

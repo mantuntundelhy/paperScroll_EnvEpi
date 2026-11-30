@@ -181,26 +181,9 @@ uv run python run.py         # 启动服务，并打印带配对令牌的地址 
 - [ ] 原生 iOS App（需要 Mac 和苹果开发者账号，欢迎贡献）
 - [ ] bioRxiv 等预印本，关注作者 / 会议
 
-欢迎在 Issue 里提需求，也欢迎认领其中一项直接提交 Pull Request。
-
-## 参与与反馈
-
-PaperScroll 欢迎所有人一起改进：修 Bug、更好的设计方案、新的论文来源、文档都可以。
-有更好的方案？先开 Issue 讨论，再 Fork 仓库提交 Pull Request，**合并后即成为本仓库的贡献者**。
-具体流程和如何确保署名见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md)。
-其他问题请联系 **杨昆谕（Kunyu Yang）**：**kyyang26@m.fudan.edu.cn**
-
-<a href="https://github.com/yanggoumao2/paperscroll/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=yanggoumao2/paperscroll" alt="贡献者">
-</a>
-
 ## 致谢
 
-灵感来自 [PaperDance](https://paperdance.org)；PaperScroll 是独立项目，与其无隶属关系。
-数据来自 [arXiv](https://arxiv.org)（感谢 arXiv 提供开放获取接口）、[OpenAlex](https://openalex.org) 和
-[Semantic Scholar](https://www.semanticscholar.org)。会议级别来自 [CCF 推荐目录](https://www.ccf.org.cn/)
-（经 [CCFrank4dblp](https://github.com/WenyanLiu/CCFrank4dblp) 整理）和 [CORE 排名](https://portal.core.edu.au/conf-ranks/)。
-第三方组件见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+本项目改编自杨昆谕（Kunyu Yang）的 [PaperScroll](https://github.com/yanggoumao2/paperscroll)（MIT 许可证）。
 
 ## 许可证
 
