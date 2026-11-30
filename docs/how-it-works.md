@@ -27,8 +27,9 @@ Runs on start (if the last sync is older than 12 h or the sources changed) and a
 4. **Clean up and prune** — papers that the current sources no longer admit are removed, and so are papers older
    than the window, except liked, saved or annotated ones.
 5. **Citations** (`openalex.py`) — citation counts are refreshed weekly, 50 works per request.
-6. **Figures** (`figures.py`) — on demand: the first figure of the paper's PubMed Central page (open-access papers),
-   otherwise the first page of an open-access PDF rendered with PDFium in a helper process. Images are resized to
+6. **Figures** (`figures.py`) — on demand: Figure 1 of the open-access PubMed Central version, taken from NCBI's
+   [PMC Article Datasets](https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/) on AWS Open Data (the PMC website itself answers
+   scripts with a browser check), otherwise the first page of an open-access PDF rendered with PDFium in a helper process. Images are resized to
    ≤1280 px and cached in `data/figs/`. Most publishers block direct PDF downloads, so many papers have no picture.
 
 ## Ranking (`rank.py`, `recsys.py`)

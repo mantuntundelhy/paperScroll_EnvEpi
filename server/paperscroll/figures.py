@@ -94,22 +94,89 @@ def parse_html(html: str, base: str) -> tuple[str | None, list[str]]:
     return url, affs[:6]
 
 
-_PMC_IMG = re.compile(r'<img[^>]+class="graphic"[^>]*src="([^"]+)"', re.I)
+# PMC Article Datasets: NCBI's open-access subset on AWS Open Data, meant for programmatic access (the PMC website
+# itself now answers scripts with a browser check). metadata/PMC<id>.<version>.json lists the article's files.
+PMC_S3 = "https://pmc-oa-opendata.s3.amazonaws.com"
+_IMG_EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 
 
-def _pmc_figure(page: str) -> str | None:
-    """First figure image of a PMC article page (figures sit in <figure> blocks; skip logos and icons)."""
-    for m in re.finditer(r"<figure\b.*?</figure>", page, flags=re.S | re.I):
-        g = _PMC_IMG.search(m.group(0))
-        if g:
-            return g.group(1)
-    g = _PMC_IMG.search(page)
-    return g.group(1) if g else None
+def _https(s3_url: str) -> str:
+    return PMC_S3 + "/" + s3_url.split("?", 1)[0].removeprefix("s3://pmc-oa-opendata/")
+
+
+def _stem(name: str) -> str:
+    name = name.rsplit("/", 1)[-1]
+    base, dot, ext = name.rpartition(".")
+    return base if dot and ("." + ext.lower()) in _IMG_EXT + (".tif", ".tiff", ".eps", ".svg") else name
+
+
+def _first_fig_href(xml: str) -> str | None:
+    """xlink:href of Figure 1's graphic in a JATS article (skips inline formulas, thumbnails, extended data).
+    Figures may sit in a floats group at the end, so document order alone is not enough."""
+    figs = []
+    for m in re.finditer(r"<fig[\s>].*?</fig>", xml, flags=re.S):
+        block = m.group(0)
+        href = None
+        for g in re.finditer(r"<graphic\b[^>]*>", block):
+            if 'content-type="thumb' not in g.group(0):
+                h = re.search(r'href="([^"]+)"', g.group(0))
+                if h:
+                    href = h.group(1)
+                    break
+        if not href:
+            continue
+        label = re.sub(r"<[^>]+>", "", (re.search(r"<label>(.*?)</label>", block, re.S) or [None, ""])[1])
+        if re.search(r"extended|supplement|appendix|^s\d|fig(?:ure)?\.?\s*s\d", label, re.I):
+            continue
+        num = re.search(r"(\d+)", label)
+        figs.append((int(num.group(1)) if num else 999, len(figs), href))
+    return min(figs)[2] if figs else None
+
+
+def _pick(media: list[str], href: str | None) -> str | None:
+    imgs = [u for u in media if u.lower().endswith(_IMG_EXT)]
+    if not imgs:
+        return None
+    rank = lambda u: _IMG_EXT.index("." + u.rsplit(".", 1)[-1].lower())   # prefer jpg/png over webp, gif last
+    if href:
+        hit = [u for u in imgs if _stem(u) == _stem(href)]
+        if hit:
+            return min(hit, key=rank)
+    # no XML: guess by the usual figure file names (f001, g001, fig1, F1), never inline formulas or icons
+    figs = [u for u in imgs if re.search(r"(?:^|[-_.])(?:f|g|fig|figure)0*1$", _stem(u), re.I)]
+    return min(figs, key=rank) if figs else None
+
+
+async def _pmc_open_figure(client: httpx.AsyncClient, pmcid: str) -> tuple[int, str | None]:
+    """(state, url) of the first figure of the latest version of an open-access PMC article."""
+    pmc = pmcid if pmcid.upper().startswith("PMC") else "PMC" + pmcid
+    r = await client.get(f"{PMC_S3}/", params={"list-type": "2", "prefix": f"metadata/{pmc}."}, timeout=20)
+    r.raise_for_status()
+    keys = re.findall(r"<Key>(metadata/[^<]+?\.(\d+)\.json)</Key>", r.text)
+    if not keys:
+        return 2, None                      # not in the open-access subset
+    key = max(keys, key=lambda k: int(k[1]))[0]
+    r = await client.get(f"{PMC_S3}/{key}", timeout=20)
+    r.raise_for_status()
+    meta = r.json()
+    media = [_https(u) for u in meta.get("media_urls") or []]
+    if not any(u.lower().endswith(_IMG_EXT) for u in media):
+        return 2, None
+    href = None
+    if meta.get("xml_url"):
+        try:
+            x = await client.get(_https(meta["xml_url"]), timeout=30)
+            if x.status_code == 200:
+                href = _first_fig_href(x.text)
+        except Exception:
+            pass
+    fig = _pick(media, href)
+    return (1, fig) if fig else (2, None)
 
 
 async def fetch_one(client: httpx.AsyncClient, pid: str) -> None:
-    """Journal papers: the first figure of the open-access PMC version. Without a PMC version the image endpoint
-    falls back to the first page of an open-access PDF (state 2)."""
+    """Journal papers: the first figure of the open-access PMC version. Without one the image endpoint falls back
+    to the first page of an open-access PDF (state 2)."""
     con = db.connect()
     row = con.execute("SELECT pmcid FROM papers WHERE id=?", (pid,)).fetchone()
     con.close()
@@ -118,15 +185,9 @@ async def fetch_one(client: httpx.AsyncClient, pid: str) -> None:
     if pmcid:
         state = 3
         try:
-            r = await client.get(f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/", timeout=15)
-            if r.status_code == 200:
-                src = _pmc_figure(r.text)
-                fig = urljoin(str(r.url), src) if src else None
-                state = 1 if fig else 2
-            elif r.status_code in (403, 404, 410):
-                state = 2
+            state, fig = await _pmc_open_figure(client, pmcid)
         except Exception as ex:
-            log.info("PMC fetch failed %s: %r", pid, ex)
+            log.info("PMC figure lookup failed %s: %r", pid, ex)
     with db.writer() as w:
         w.execute("UPDATE papers SET fig_state=?, fig_url=? WHERE id=?", (state, fig, pid))
 
