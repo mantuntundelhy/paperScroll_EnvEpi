@@ -175,21 +175,89 @@ async def _pmc_open_figure(client: httpx.AsyncClient, pmcid: str) -> tuple[int, 
 
 
 async def fetch_one(client: httpx.AsyncClient, pid: str) -> None:
-    """Journal papers: the first figure of the open-access PMC version. Without one the image endpoint falls back
-    to the first page of an open-access PDF (state 2)."""
+    """The key figure of a paper. With a PMC version: Figure 1 from PMC's open-access dataset. Open-access papers
+    without one: the publisher's full-size Figure 1 (Springer Nature / BMC, Elsevier), otherwise Figure 1 or the first
+    page taken from the open PDF and cached right away. State 1 = figure, 2 = none or a first page, 3 = retry later."""
     con = db.connect()
-    row = con.execute("SELECT pmcid FROM papers WHERE id=?", (pid,)).fetchone()
+    row = con.execute("SELECT pmcid, doi, oa_pdf FROM papers WHERE id=?", (pid,)).fetchone()
     con.close()
     state, fig = 2, None
     pmcid = (row["pmcid"] if row else "") or ""
+    oa_pdf = (row["oa_pdf"] if row else "") or ""
     if pmcid:
         state = 3
         try:
             state, fig = await _pmc_open_figure(client, pmcid)
         except Exception as ex:
             log.info("PMC figure lookup failed %s: %r", pid, ex)
+    elif oa_pdf:
+        state = 3
+        try:
+            fig = await _publisher_figure(client, row["doi"] or "", oa_pdf)
+            state = 1 if fig else await _oa_pdf_picture(client, pid, oa_pdf)
+        except Exception as ex:
+            log.info("open-access figure lookup failed %s: %r", pid, ex)
     with db.writer() as w:
         w.execute("UPDATE papers SET fig_state=?, fig_url=? WHERE id=?", (state, fig, pid))
+
+
+async def _publisher_figure(client: httpx.AsyncClient, doi: str, oa_pdf: str) -> str | None:
+    """Figure 1 on the publisher's image server, for open-access papers whose figure URL follows from the DOI / PII."""
+    from urllib.parse import quote, unquote
+    doi, cands = doi.lower(), []
+    m = re.match(r"10\.(?:1038|1186|1007)/s(\d{5})-(\d{3})-(\d+)-[0-9x]$", doi)
+    if m:   # 10.1038/s41370-026-00969-1 -> 41370_2026_969_Fig1_HTML
+        name = f"{m.group(1)}_{2000 + int(m.group(2))}_{int(m.group(3))}_Fig1_HTML"
+        base = f"https://media.springernature.com/full/springer-static/image/art%3A{quote(doi, safe='')}/MediaObjects/{name}"
+        cands = [base + ".png", base + ".jpg"]
+    elif doi.startswith("10.1016/"):
+        pii = None
+        m = re.search(r"(?:pii[=/]|/PII)(S[0-9X()\-]+)", unquote(oa_pdf), re.I)
+        if m:
+            p = re.sub(r"[^0-9A-Za-z]", "", m.group(1)).upper()
+            pii = p if len(p) == 17 else None
+        if not pii:
+            try:
+                r = await client.get(f"https://doi.org/{doi}", follow_redirects=False, timeout=15)
+                m = re.search(r"/pii/(S[0-9X]{16})", r.headers.get("location", ""), re.I)
+                pii = m.group(1).upper() if m else None
+            except Exception:
+                pass
+        if pii:
+            cands = [f"https://ars.els-cdn.com/content/image/1-s2.0-{pii}-gr1_lrg.jpg"]
+    for u in cands:
+        try:
+            r = await client.head(u, timeout=15)
+            if r.status_code == 405:
+                r = await client.get(u, timeout=25)
+            if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/"):
+                return u
+        except Exception:
+            continue
+    return None
+
+
+async def _oa_pdf_picture(client: httpx.AsyncClient, pid: str, url: str) -> int:
+    """Download the open PDF once; cache its Figure 1 (state 1) or its first page (state 2). Raises on network
+    errors so the paper is tried again later."""
+    config.FIG_DIR.mkdir(parents=True, exist_ok=True)
+    path = config.FIG_DIR / f"{_safe(pid)}.jpg"
+    none = path.with_suffix(".none")
+    r = await client.get(url, timeout=45)
+    if r.status_code != 200 or not r.content.startswith(b"%PDF") or len(r.content) > PDF_MAX:
+        if r.status_code in (401, 403, 404, 410, 418) or r.status_code == 200:
+            none.touch()   # blocked or not a PDF: it will not work later either
+            return 2
+        raise RuntimeError(f"PDF HTTP {r.status_code}")
+    got = await asyncio.to_thread(_render_isolated, r.content, _pdf_pick)
+    kind, data = got if got else (None, None)
+    data = _to_jpeg(data) if data else None
+    if not data:
+        none.touch()
+        return 2
+    path.write_bytes(data)
+    none.unlink(missing_ok=True)
+    return 1 if kind == "fig" else 2
 
 
 async def ensure(pids: list[str]) -> None:
@@ -203,7 +271,17 @@ async def ensure(pids: list[str]) -> None:
     if not todo:
         return
     async with httpx.AsyncClient(headers={"User-Agent": UA}, follow_redirects=True) as client:
-        await asyncio.gather(*(fetch_one(client, p) for p in todo))
+        tasks = []
+        for p in todo:   # the feed and the image endpoint ask for the same papers: look each one up once
+            t = _INFLIGHT.get(p)
+            if t is None:
+                t = _INFLIGHT[p] = asyncio.ensure_future(fetch_one(client, p))
+                t.add_done_callback(lambda _t, p=p: _INFLIGHT.pop(p, None))
+            tasks.append(t)
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+_INFLIGHT: dict[str, asyncio.Future] = {}
 
 
 def _safe(pid: str) -> str:
@@ -228,6 +306,79 @@ def _render_first_page(data: bytes) -> bytes | None:
     except Exception as ex:
         log.info("pdf render failed: %r", ex)
         return None
+
+
+def _pdf_figure(data: bytes, web: bytes) -> bytes | None:
+    """The print-resolution copy of a figure embedded in the article PDF: an image of the same shape and content as
+    the small web copy (vector figures have none). Runs in the helper process; returns PNG bytes or None."""
+    try:
+        import pypdfium2 as pdfium
+        import pypdfium2.raw as raw
+        from PIL import Image, ImageChops, ImageStat
+        ref = Image.open(io.BytesIO(web)).convert("L")
+        ar, small = ref.width / ref.height, ref.resize((48, 48))
+        pdf = pdfium.PdfDocument(data)
+        try:
+            for i in range(min(len(pdf), 20)):
+                page = pdf[i]
+                for o in page.get_objects(filter=[raw.FPDF_PAGEOBJ_IMAGE]):
+                    w, h = o.get_px_size()
+                    if w < ref.width * 1.25 or abs((w / h) / ar - 1) > 0.04:
+                        continue
+                    try:
+                        im = o.get_bitmap(render=True).to_pil().convert("RGB")
+                    except Exception:
+                        continue
+                    diff = ImageStat.Stat(ImageChops.difference(im.convert("L").resize((48, 48)), small)).mean[0]
+                    if diff < 22:   # same picture (0 = identical); a different figure of the same shape scores far higher
+                        out = io.BytesIO()
+                        im.save(out, "PNG")
+                        return out.getvalue()
+                page.close()
+        finally:
+            pdf.close()
+    except Exception as ex:
+        log.info("pdf figure skipped: %r", ex)
+    return None
+
+
+def _pdf_pick(data: bytes):
+    """("fig", PNG) for the first figure-like image in a PDF, else ("page", JPEG) of its first page. Runs in the
+    helper process. A figure is a sizeable raster image set wide on the page: not a logo, banner, cover or scan."""
+    try:
+        import pypdfium2 as pdfium
+        import pypdfium2.raw as raw
+        from PIL import ImageStat
+        pdf = pdfium.PdfDocument(data)
+        try:
+            for i in range(min(len(pdf), 15)):
+                page = pdf[i]
+                pw, ph = page.get_size()
+                for o in page.get_objects(filter=[raw.FPDF_PAGEOBJ_IMAGE]):
+                    w, h = o.get_px_size()
+                    left, bottom, right, top = o.get_bounds()
+                    dw, dh = right - left, top - bottom
+                    if w < 500 or h < 250 or w / h > 6 or h / w > 4:
+                        continue
+                    if dw < 0.4 * pw or dh < 0.12 * ph or (dw > 0.93 * pw and dh > 0.85 * ph):
+                        continue
+                    if i == 0 and bottom > 0.8 * ph:   # masthead / journal banner
+                        continue
+                    try:
+                        im = o.get_bitmap(render=True).to_pil().convert("RGB")
+                    except Exception:
+                        continue
+                    if max(ImageStat.Stat(im.convert("L")).stddev) < 12:   # blank or a flat colour block
+                        continue
+                    out = io.BytesIO()
+                    im.save(out, "PNG")
+                    return ("fig", out.getvalue())
+        finally:
+            pdf.close()
+    except Exception as ex:
+        log.info("pdf figure search failed: %r", ex)
+    cover = _render_first_page(data)
+    return ("page", cover) if cover else None
 
 
 _POOL = None
@@ -258,7 +409,7 @@ def _watch_parent(parent: int) -> None:
     threading.Thread(target=watch, daemon=True).start()
 
 
-def _render_isolated(data: bytes) -> bytes | None:
+def _render_isolated(data: bytes, fn=None, *args) -> bytes | None:
     """Render in a separate process, one PDF at a time. PDFium is not thread-safe (two renders at once crashed the
     whole app), and a broken PDF can crash it too: then only the helper process dies and the picture is skipped."""
     global _POOL
@@ -269,7 +420,7 @@ def _render_isolated(data: bytes) -> bytes | None:
             if _POOL is None:
                 import os
                 _POOL = ProcessPoolExecutor(max_workers=1, initializer=_watch_parent, initargs=(os.getpid(),))
-            return _POOL.submit(_render_first_page, data).result(timeout=90)
+            return _POOL.submit(fn or _render_first_page, data, *args).result(timeout=90)
         except BrokenProcessPool:
             log.warning("PDF renderer crashed; picture skipped")
             _POOL = None
@@ -323,22 +474,42 @@ async def image_bytes(pid: str) -> bytes | None:
     return None
 
 
-async def _figure(pid: str) -> bytes | None:
-    con = db.connect()
-    row = con.execute("SELECT fig_url FROM papers WHERE id=?", (pid,)).fetchone()
-    con.close()
-    if not row or not row["fig_url"]:
-        return None
-    async with httpx.AsyncClient(headers={"User-Agent": UA}, follow_redirects=True) as client:
-        try:
-            r = await client.get(row["fig_url"], timeout=20)
-            r.raise_for_status()
+FIG_MAX = 2400   # longest side of a cached figure: sharp on a 3x phone screen and when zoomed in full screen
+
+# Publishers deposit ~700 px web copies in PMC; Springer Nature / BMC and Elsevier keep the full-size figure on their
+# own image servers under the same figure name (open-access papers: the image the article page itself shows).
+_SN_FILE = re.compile(r"^(\d+_\d{4}_\d+_Fig\d+_HTML)\.\w+$")
+_SN_DOI = ("10.1038/", "10.1186/", "10.1007/")
+_ELS_FILE = re.compile(r"^(gr\d+)\.\w+$")
+
+
+async def _hires(client: httpx.AsyncClient, fig_url: str, doi: str) -> list[str]:
+    """Full-size versions of a PMC figure to try first (empty when the publisher has none we know of)."""
+    from urllib.parse import quote
+    name, doi = fig_url.rsplit("/", 1)[-1], doi.lower()
+    m = _SN_FILE.match(name)
+    if m and doi.startswith(_SN_DOI):
+        base = f"https://media.springernature.com/full/springer-static/image/art%3A{quote(doi, safe='')}/MediaObjects/{m.group(1)}"
+        return [base + ".png", base + ".jpg"]
+    m = _ELS_FILE.match(name)
+    if m and doi.startswith("10.1016/"):
+        try:   # the DOI redirects to linkinghub.elsevier.com/retrieve/pii/<PII>
+            r = await client.get(f"https://doi.org/{doi}", follow_redirects=False, timeout=15)
+            pii = re.search(r"/pii/([A-Z0-9]+)", r.headers.get("location", ""), re.I)
+            if pii:
+                return [f"https://ars.els-cdn.com/content/image/1-s2.0-{pii.group(1).upper()}-{m.group(1)}_lrg.jpg"]
         except Exception:
-            return None
-    data = r.content
+            pass
+    return []
+
+
+def _to_jpeg(data: bytes) -> bytes | None:
+    """Phone-sized JPEG; a JPEG that is already small enough is kept as it is (no second round of artefacts)."""
     try:
         from PIL import Image
         im = Image.open(io.BytesIO(data))
+        if im.format == "JPEG" and im.mode == "RGB" and max(im.size) <= FIG_MAX:
+            return data
         if im.mode in ("RGBA", "LA", "P"):
             im = im.convert("RGBA")
             bg = Image.new("RGB", im.size, (255, 255, 255))
@@ -346,11 +517,54 @@ async def _figure(pid: str) -> bytes | None:
             im = bg
         else:
             im = im.convert("RGB")
-        im.thumbnail((1280, 1280))
+        im.thumbnail((FIG_MAX, FIG_MAX), Image.LANCZOS)
         out = io.BytesIO()
-        im.save(out, "JPEG", quality=82, optimize=True)
-        data = out.getvalue()
+        im.save(out, "JPEG", quality=88, optimize=True, progressive=True)
+        return out.getvalue()
     except Exception:
-        # SVG or unreadable: the caller falls back to the PDF's first page
+        return None   # SVG or unreadable: the caller falls back to the PDF's first page
+
+
+async def _figure(pid: str) -> bytes | None:
+    con = db.connect()
+    row = con.execute("SELECT fig_url, doi FROM papers WHERE id=?", (pid,)).fetchone()
+    con.close()
+    if not row or not row["fig_url"]:
         return None
-    return data
+    async with httpx.AsyncClient(headers={"User-Agent": UA}, follow_redirects=True) as client:
+        for url in await _hires(client, row["fig_url"], row["doi"] or ""):
+            try:
+                r = await client.get(url, timeout=25)
+                if r.status_code == 200 and (data := _to_jpeg(r.content)):
+                    return data
+            except Exception:
+                continue
+        try:
+            r = await client.get(row["fig_url"], timeout=25)   # S3 labels images binary/octet-stream: check the bytes
+            web = r.content if r.status_code == 200 else None
+        except Exception:
+            web = None
+        if not web:
+            return None
+        sharp = await _pdf_copy(client, row["fig_url"], web)
+        return _to_jpeg(sharp) if sharp else _to_jpeg(web)
+
+
+async def _pdf_copy(client: httpx.AsyncClient, fig_url: str, web: bytes) -> bytes | None:
+    """PMC web copies are ~700 px; the article PDF in the same dataset usually embeds the figure at print resolution."""
+    m = re.match(re.escape(PMC_S3) + r"/(PMC\d+\.\d+)/", fig_url)
+    if not m:
+        return None
+    try:
+        from PIL import Image
+        if max(Image.open(io.BytesIO(web)).size) >= 1400:
+            return None
+        meta = (await client.get(f"{PMC_S3}/metadata/{m.group(1)}.json", timeout=20)).json()
+        if not meta.get("pdf_url"):
+            return None
+        r = await client.get(_https(meta["pdf_url"]), timeout=60)
+        if r.status_code != 200 or not r.content.startswith(b"%PDF") or len(r.content) > PDF_MAX:
+            return None
+    except Exception:
+        return None
+    return await asyncio.to_thread(_render_isolated, r.content, _pdf_figure, web)

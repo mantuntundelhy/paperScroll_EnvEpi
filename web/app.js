@@ -185,7 +185,8 @@
       : c.authors.map(nm).join(" <i>&amp;</i> ");
     const venue = c.venue || (c.accepted ? "Accepted" : "");
     const tier = tierText(c);
-    const seal = venue ? `<div class="seal${c.fig ? "" : " inline"}">${esc(venue)}${tier ? `<small>${tier}</small>` : ""}</div>` : "";
+    const seal = venue ? `<div class="seal">${esc(venue)}${tier ? `<small>${tier}</small>` : ""}</div>` : "";   // stamp on the figure
+    const journal = venue ? `<div class="journal"><span class="j-lb">期刊</span><i>${esc(venue)}</i>${tier ? `<span class="j-top">${tier}</span>` : ""}</div>` : "";
     const pageTag = c.fig_page ? `<span class="page-tag">论文首页</span>` : "";
     let i = 0;
     const r = () => `data-r style="--i:${i++}"`;
@@ -194,8 +195,8 @@
         ${seal}${pageTag}
         <div class="plate-frame" data-act="zoom"><img alt="Key figure" decoding="async" src="${esc(abs(c.fig))}"
           onload="this.classList.add('ok');this.closest('.plate').classList.remove('loading');window.psFit(this.closest('.card'))"
-          onerror="const k=this.closest('.card'),p=this.closest('.plate'),s=p.querySelector('.seal');if(s){s.classList.add('inline');p.after(s)}p.remove();window.psFit(k)"></div>
-      </figure>` : (seal ? `<div ${r()}>${seal}</div>` : "");
+          onerror="const k=this.closest('.card');this.closest('.plate').remove();window.psFit(k)"></div>
+      </figure>` : "";   // no figure: the journal line under the text says where it appeared
     const rows = [["问题", g.problem, "p"], ["方法", g.method, "m"], ["结果", g.result, "r"]]
       .filter(([, t, k]) => t && (d !== "min" || k === "m"));
     const glance = rows.length
@@ -215,6 +216,7 @@
     const text = `${glance}
         ${restP}`;
     const meta = `<div class="meta" ${r()}>
+          ${journal}
           ${d !== "min" ? `<div class="byline">${authors}${c.affiliations.length ? `<span class="affs"> · ${c.affiliations.slice(0, d === "full" ? 4 : 2).map(esc).join(" · ")}</span>` : ""}</div>` : ""}
           ${facts ? `<div class="facts">${facts}</div>` : ""}
         </div>`;

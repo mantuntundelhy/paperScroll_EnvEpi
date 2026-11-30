@@ -29,8 +29,12 @@ Runs on start (if the last sync is older than 12 h or the sources changed) and a
 5. **Citations** (`openalex.py`) — citation counts are refreshed weekly, 50 works per request.
 6. **Figures** (`figures.py`) — on demand: Figure 1 of the open-access PubMed Central version, taken from NCBI's
    [PMC Article Datasets](https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/) on AWS Open Data (the PMC website itself answers
-   scripts with a browser check), otherwise the first page of an open-access PDF rendered with PDFium in a helper process. Images are resized to
-   ≤1280 px and cached in `data/figs/`. Most publishers block direct PDF downloads, so many papers have no picture.
+   scripts with a browser check). PMC holds ~700 px web copies, so for Springer Nature / BMC and Elsevier papers the
+   full-size figure is taken from the publisher's image server; for other publishers the print-resolution copy is
+   taken from the article PDF in the same dataset (an embedded image of the same shape and content; vector figures
+   keep the web copy). Open-access papers without a PMC version get Figure 1 from the publisher's image server
+   (Springer Nature / BMC, Elsevier / Lancet, derived from the DOI or PII), otherwise the first figure-sized image of
+   the open PDF, otherwise its first page rendered with PDFium in a helper process. Images are resized to ≤2400 px and cached in `data/figs/`. Most publishers block direct PDF downloads, so many papers have no picture.
 
 ## Ranking (`rank.py`, `recsys.py`)
 
