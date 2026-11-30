@@ -13,6 +13,6 @@ $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
   -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
 Register-ScheduledTask -TaskName 'PaperScroll Server' -Action $action -Trigger $trigger -Settings $settings `
-  -Description 'PaperScroll arXiv feed server' -Force | Out-Null
+  -Description 'PaperScroll environmental epidemiology feed server' -Force | Out-Null
 Start-ScheduledTask -TaskName 'PaperScroll Server'
 "Installed and started. Open http://127.0.0.1:8765 in a browser (first start downloads ~470 MB of model and papers)."

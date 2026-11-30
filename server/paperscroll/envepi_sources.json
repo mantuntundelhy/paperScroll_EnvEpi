@@ -1,5 +1,5 @@
 {
- "_doc": "PaperScroll 环境流行病学数据源：关注作者（OpenAlex 作者 ID）+ 领域论文（主题 ∩ 高质量期刊）。可直接编辑，重启或在设置里点同步后生效。 epi_only_topics：这些主题里实验毒理研究很多，只保留人群研究（标题或摘要提到队列、参与者、死亡率等）。",
+ "_doc": "PaperScroll 环境流行病学版的数据源：关注作者（OpenAlex 作者 ID）+ 领域论文（主要主题 ∩ 高质量期刊）。journals 里 top=true 的期刊在卡片上标「顶刊」，「成色」旋钮会给它们加分。epi_only_topics：这些主题里实验毒理研究很多，非关注作者的论文只保留人群研究。可直接编辑；在设置里改过关注作者后，生效的是 data/sources.json。",
  "authors": [
   {
    "name": "Antonio Gasparrini",
@@ -293,15 +293,18 @@
  "journals": [
   {
    "id": "S203256638",
-   "name": "Nature Medicine"
+   "name": "Nature Medicine",
+   "top": true
   },
   {
    "id": "S137773608",
-   "name": "Nature"
+   "name": "Nature",
+   "top": true
   },
   {
    "id": "S3880285",
-   "name": "Science"
+   "name": "Science",
+   "top": true
   },
   {
    "id": "S64187185",
@@ -309,15 +312,18 @@
   },
   {
    "id": "S49861241",
-   "name": "The Lancet"
+   "name": "The Lancet",
+   "top": true
   },
   {
    "id": "S2898182138",
-   "name": "The Lancet Planetary Health"
+   "name": "The Lancet Planetary Health",
+   "top": true
   },
   {
    "id": "S2764808104",
-   "name": "The Lancet Public Health"
+   "name": "The Lancet Public Health",
+   "top": true
   },
   {
    "id": "S4210225048",
@@ -337,7 +343,8 @@
   },
   {
    "id": "S4210176958",
-   "name": "The Lancet Global Health"
+   "name": "The Lancet Global Health",
+   "top": true
   },
   {
    "id": "S4210210722",
@@ -349,11 +356,13 @@
   },
   {
    "id": "S62468778",
-   "name": "New England Journal of Medicine"
+   "name": "New England Journal of Medicine",
+   "top": true
   },
   {
    "id": "S172573765",
-   "name": "JAMA"
+   "name": "JAMA",
+   "top": true
   },
   {
    "id": "S4210217848",
@@ -369,7 +378,8 @@
   },
   {
    "id": "S4393911389",
-   "name": "BMJ"
+   "name": "BMJ",
+   "top": true
   },
   {
    "id": "S135560524",
@@ -389,19 +399,23 @@
   },
   {
    "id": "S183584863",
-   "name": "Nature Climate Change"
+   "name": "Nature Climate Change",
+   "top": true
   },
   {
    "id": "S4210188283",
-   "name": "Nature Sustainability"
+   "name": "Nature Sustainability",
+   "top": true
   },
   {
    "id": "S5407053741",
-   "name": "Nature Health"
+   "name": "Nature Health",
+   "top": true
   },
   {
    "id": "S2764866340",
-   "name": "Nature Human Behaviour"
+   "name": "Nature Human Behaviour",
+   "top": true
   },
   {
    "id": "S4210214063",
@@ -421,15 +435,18 @@
   },
   {
    "id": "S10446503",
-   "name": "Environmental Health Perspectives"
+   "name": "Environmental Health Perspectives",
+   "top": true
   },
   {
    "id": "S143381477",
-   "name": "Environment International"
+   "name": "Environment International",
+   "top": true
   },
   {
    "id": "S13479253",
-   "name": "Environmental Science & Technology"
+   "name": "Environmental Science & Technology",
+   "top": true
   },
   {
    "id": "S2764476807",
@@ -437,15 +454,18 @@
   },
   {
    "id": "S15470582",
-   "name": "Epidemiology"
+   "name": "Epidemiology",
+   "top": true
   },
   {
    "id": "S170967050",
-   "name": "American Journal of Epidemiology"
+   "name": "American Journal of Epidemiology",
+   "top": true
   },
   {
    "id": "S13389975",
-   "name": "International Journal of Epidemiology"
+   "name": "International Journal of Epidemiology",
+   "top": true
   },
   {
    "id": "S48690275",

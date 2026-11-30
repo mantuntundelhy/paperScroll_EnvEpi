@@ -1,4 +1,4 @@
-"""A few recent papers whose arXiv HTML had no usable figure (fig_state 2), read-only.
+"""A few recent papers without a PMC figure (fig_state 2), read-only.
     server/.venv python server/dev/find_nofig.py [DATA_DIR]"""
 import sqlite3
 import sys

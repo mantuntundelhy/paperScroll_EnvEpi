@@ -33,19 +33,21 @@ import multiprocessing
 multiprocessing.freeze_support()
 
 APP = "PaperScroll"
+APP_ID = "PaperScroll-EnvEpi"   # data folder, autostart entry: separate from an installed original PaperScroll
+REPO = "mantuntundelhy/paperScroll_EnvEpi"
 if sys.platform.startswith("linux"):
     os.environ.setdefault("PYSTRAY_BACKEND", "xorg")
 FROZEN = getattr(sys, "frozen", False)
 BASE = Path(getattr(sys, "_MEIPASS", "")) if FROZEN else Path(__file__).resolve().parents[1]
-RELEASES = "https://github.com/yanggoumao2/paperscroll/releases/latest"
+RELEASES = f"https://github.com/{REPO}/releases/latest"
 
 
 def data_dir() -> Path:
     if sys.platform == "win32":
-        return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / APP
+        return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / APP_ID
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / APP
-    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "paperscroll"
+        return Path.home() / "Library" / "Application Support" / APP_ID
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "paperscroll-envepi"
 
 
 os.environ.setdefault("PAPERSCROLL_DATA", str(data_dir()))
@@ -333,7 +335,7 @@ def autostart_enabled() -> bool:
         import winreg
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
-                winreg.QueryValueEx(k, APP)
+                winreg.QueryValueEx(k, APP_ID)
                 return True
         except OSError:
             return False
@@ -342,8 +344,8 @@ def autostart_enabled() -> bool:
 
 def _autostart_file() -> Path:
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "LaunchAgents" / "org.kunyu.paperscroll.plist"
-    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart" / "paperscroll.desktop"
+        return Path.home() / "Library" / "LaunchAgents" / "org.paperscroll.envepi.plist"
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart" / "paperscroll-envepi.desktop"
 
 
 def set_autostart(on: bool) -> None:
@@ -351,10 +353,10 @@ def set_autostart(on: bool) -> None:
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
             if on:
-                winreg.SetValueEx(k, APP, 0, winreg.REG_SZ, _launch_cmd())
+                winreg.SetValueEx(k, APP_ID, 0, winreg.REG_SZ, _launch_cmd())
             else:
                 try:
-                    winreg.DeleteValue(k, APP)
+                    winreg.DeleteValue(k, APP_ID)
                 except OSError:
                     pass
         return
@@ -367,10 +369,10 @@ def set_autostart(on: bool) -> None:
     if sys.platform == "darwin":
         items = "".join(f"<string>{a}</string>" for a in args)
         f.write_text('<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>Label</key>'
-                     f'<string>org.kunyu.paperscroll</string><key>ProgramArguments</key><array>{items}</array>'
+                     f'<string>org.paperscroll.envepi</string><key>ProgramArguments</key><array>{items}</array>'
                      '<key>RunAtLoad</key><true/></dict></plist>\n', encoding="utf-8")
     else:
-        f.write_text("[Desktop Entry]\nType=Application\nName=PaperScroll\nExec=" + " ".join(f'"{a}"' for a in args)
+        f.write_text("[Desktop Entry]\nType=Application\nName=PaperScroll EnvEpi\nExec=" + " ".join(f'"{a}"' for a in args)
                      + "\nX-GNOME-Autostart-enabled=true\n", encoding="utf-8")
 
 
@@ -384,7 +386,7 @@ def latest_release() -> dict | None:
     """The latest GitHub release: {'tag', 'newer', 'installer': {'name', 'url', 'size'} | None, 'sums'}.
     None when GitHub cannot be reached (failures are not errors: the app works offline)."""
     try:
-        req = urllib.request.Request("https://api.github.com/repos/yanggoumao2/paperscroll/releases/latest",
+        req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest",
                                      headers={"User-Agent": "PaperScroll-desktop", "Accept": "application/vnd.github+json"})
         with urllib.request.urlopen(req, timeout=10) as r:
             rel = json.loads(r.read())

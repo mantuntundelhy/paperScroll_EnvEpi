@@ -9,7 +9,7 @@ ROOT = HERE.parent
 
 datas = [
     (str(ROOT / "web"), "web"),                                   # the interface (and web/download/PaperScroll.apk if built)
-    (str(ROOT / "server" / "paperscroll" / "venue_tiers.json"), "paperscroll"),
+    (str(ROOT / "server" / "paperscroll" / "envepi_sources.json"), "paperscroll"),   # followed authors, topics, journals
     (str(HERE / "icon.png"), "desktop"),
 ]
 datas += collect_data_files("fastembed")
@@ -54,7 +54,7 @@ coll = COLLECT(exe, a.binaries, a.datas, name="PaperScroll", upx=False)
 if sys.platform == "darwin":
     import re as _re
     _ver = _re.search(r'__version__ = "(.+?)"', (ROOT / "server" / "paperscroll" / "__init__.py").read_text()).group(1)
-    app = BUNDLE(coll, name="PaperScroll.app", icon=str(HERE / "icon.png"), bundle_identifier="org.kunyu.paperscroll",
-                 info_plist={"CFBundleShortVersionString": _ver, "CFBundleName": "PaperScroll",
+    app = BUNDLE(coll, name="PaperScroll.app", icon=str(HERE / "icon.png"), bundle_identifier="org.paperscroll.envepi",
+                 info_plist={"CFBundleShortVersionString": _ver, "CFBundleName": "PaperScroll EnvEpi",
                              "NSHighResolutionCapable": True, "NSLocalNetworkUsageDescription":
                              "PaperScroll lets your phone on the same Wi-Fi read your library."})

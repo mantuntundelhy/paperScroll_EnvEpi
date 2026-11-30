@@ -95,7 +95,7 @@
   const PREFS = [
     ["recency", "时间 · RECENCY", [["newest", "只看最新"], ["fresh", "偏新"], ["any", "不在乎新旧"]]],
     ["fit", "主题贴合 · FIT", [["strict", "严格"], ["balanced", "适中"], ["broad", "发散"]]],
-    ["quality", "论文成色 · QUALITY", [["all", "都看"], ["accepted", "优先中稿"], ["cited", "优先高引"], ["classic", "经典回顾"]]],
+    ["quality", "论文成色 · QUALITY", [["all", "都看"], ["accepted", "优先顶刊"], ["cited", "优先高引"], ["classic", "经典回顾"]]],
     ["novelty", "新鲜感 · NOVELTY", [["stable", "稳定"], ["balanced", "适中"], ["surprise", "多点惊喜"]]],
   ];
   function renderPrefs(host, prefs) {
@@ -160,10 +160,7 @@
     return bits.length ? `<span class="w-lb">为何推荐</span>${bits.join(" · ")}` : "";
   }
   function tierText(c) {
-    const t = c.tier || {}, b = [];
-    if (t.ccf) b.push("CCF-" + esc(t.ccf));
-    if (t.core) b.push("CORE " + esc(t.core));
-    return b.join(" · ");
+    return (c.tier || {}).top ? "顶刊" : "";   // top=true journals in envepi_sources.json
   }
   function factsHTML(c) {
     const g = c.glance || {}, f = [];
@@ -801,7 +798,7 @@
       ${c.affiliations.length ? `<p class="meta-line">${c.affiliations.map(esc).join(" · ")}</p>` : ""}
       <p class="meta-line">${esc(c.journal || c.venue || "")}${c.doi ? " · doi:" + esc(c.doi) : ""}${c.pmid ? " · PMID " + esc(c.pmid) : ""}${c.topic ? " · " + esc(c.topic) : ""}</p>
       <div class="links">
-        <button class="primary" data-u="${esc(c.url || c.arxiv_url)}">期刊页面</button>
+        <button class="primary" data-u="${esc(c.url)}">期刊页面</button>
         ${c.pmc_url ? `<button data-u="${esc(c.pmc_url)}">PMC 全文（免费）</button>` : ""}
         ${c.has_pdf ? `<button data-u="${esc(c.pdf_url)}">PDF</button>` : ""}
         ${c.pubmed_url ? `<button data-u="${esc(c.pubmed_url)}">PubMed</button>` : ""}
@@ -839,7 +836,7 @@
 
   async function share(c) {
     try {
-      const u = c.url || c.arxiv_url;
+      const u = c.url;
       if (plug("Share")) return await plug("Share").share({ title: c.title, text: c.title, url: u, dialogTitle: "分享论文" });
       if (navigator.share) return await navigator.share({ title: c.title, url: u });
       copyText(`${c.title}\n${c.journal ? c.journal + " · " : ""}${u}`);
@@ -1086,7 +1083,7 @@
     } else {
       $("#s-update").innerHTML = native || phone
         ? "手机上看到的是电脑里的 PaperScroll：在电脑的 PaperScroll 里更新，手机这边自动用上新界面"
-        : `新版本在 <a href="https://github.com/yanggoumao2/paperscroll/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>`;
+        : "从源码运行时，在项目文件夹里执行 <code>git pull</code>，再重启 PaperScroll";
       $("#s-check-update").classList.add("hidden");
     }
     $("#s-do-update").classList.add("hidden");
@@ -1099,7 +1096,7 @@
     if (!r.newer) { $("#s-update").textContent = `已经是最新版本（${r.current}）`; return; }
     $("#s-update").textContent = `有新版本 ${r.latest}（当前 ${r.current}）`;
     $("#s-do-update").classList.toggle("hidden", !r.can_install);
-    if (!r.can_install) $("#s-update").innerHTML += `<br>请到 <a href="https://github.com/yanggoumao2/paperscroll/releases/latest" target="_blank" rel="noopener">GitHub</a> 下载`;
+    if (!r.can_install) $("#s-update").innerHTML += `<br>请到 <a href="https://github.com/mantuntundelhy/paperScroll_EnvEpi/releases/latest" target="_blank" rel="noopener">GitHub</a> 下载`;
   });
   $("#s-do-update").addEventListener("click", async () => {
     const d = desk(); if (!d) return;

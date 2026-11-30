@@ -8,22 +8,14 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from . import config, db, glance, tiers
+from . import config, db, glance
 from .embed import INDEX, encode
-from .enrich import comment_venue
 
 DEFAULT_PREFS = {"recency": "fresh", "fit": "balanced", "quality": "all", "novelty": "balanced"}
 
 STOP = set("""a an the and or of for in on to with without by from via using use based towards toward into
 over under than this that these those is are be we our their its as at it new novel approach method methods
 model models paper study learning especially particularly about more less faster better efficient""".split())
-
-CAT_NAMES = {
-    "cs.AI": "AI", "cs.LG": "机器学习", "cs.CV": "视觉", "cs.CL": "NLP", "cs.RO": "机器人", "cs.IR": "检索",
-    "cs.SD": "声音", "eess.AS": "语音", "eess.IV": "图像视频", "cs.HC": "人机交互", "cs.MA": "多智能体",
-    "cs.NE": "神经进化", "cs.GR": "图形学", "eess.SY": "控制", "cs.SY": "控制", "stat.ML": "统计学习",
-}
-
 
 # ---------------------------------------------------------------- profile
 
@@ -296,6 +288,11 @@ def _tldr_fallback(abstract: str) -> str:
     return out
 
 
+def _top() -> set[str]:
+    from . import envepi
+    return envepi.top_journals()
+
+
 def _topic_zh() -> dict:
     from . import envepi
     return {t["name"]: t.get("zh") or t["name"] for t in envepi.sources().get("topics", [])}
@@ -341,7 +338,7 @@ def card(row, inter=None) -> dict:
         "venue": journal,
         "journal": journal,
         "accepted": True,
-        "tier": {"ccf": None, "core": None},
+        "tier": {"top": journal in _top()},
         "citations": row["citations"],
         "primary": topic_zh,
         "topic": topic,
@@ -356,7 +353,6 @@ def card(row, inter=None) -> dict:
         "fig": f"/api/img/{pid}" if (row["fig_state"] != 2 or row["oa_pdf"]) else None,
         "fig_page": row["fig_state"] == 2,
         "url": url,
-        "arxiv_url": url,                       # older clients share / export this field
         "pdf_url": row["oa_pdf"] or (pmc_url + "pdf/" if pmc_url else "") or url,
         "has_pdf": bool(row["oa_pdf"] or pmc_url),
         "html_url": pmc_url or row["landing"] or url,

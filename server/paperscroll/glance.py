@@ -62,7 +62,7 @@ _CODE_HOSTS = ("github.com", "gitlab.com", "huggingface.co", "bitbucket.org", "c
 
 
 def clean(text: str) -> str:
-    """Strip the LaTeX that arXiv authors leave in abstracts."""
+    """Strip LaTeX markup that sometimes survives in abstracts."""
     t = re.sub(r"\\(?:textbf|textit|emph|texttt|mathrm|mathbf|text|textsc|mathcal)\{([^{}]*)\}", r"\1", text or "")
     t = re.sub(r"\\([%&_#])", r"\1", t)
     t = re.sub(r"\$([^$]{1,60})\$", lambda m: re.sub(r"[{}\\]|_|\^", "", m.group(1)), t)

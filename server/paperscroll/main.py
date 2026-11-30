@@ -144,16 +144,15 @@ def status():
     con = db.connect()
     total = con.execute("SELECT COUNT(*) c FROM papers").fetchone()["c"]
     newest = con.execute("SELECT MAX(published) m FROM papers").fetchone()["m"]
-    enriched = con.execute("SELECT COUNT(*) c FROM papers WHERE s2_at IS NOT NULL").fetchone()["c"]
     oa = con.execute("SELECT COUNT(*) c FROM papers WHERE oa_at IS NOT NULL").fetchone()["c"]
     con.close()
     cfg = config.load()
-    return {"papers": total, "indexed": len(INDEX.ids), "s2_enriched": enriched, "newest": newest,
+    return {"papers": total, "indexed": len(INDEX.ids), "newest": newest,
             "job": jobs.STATUS, "categories": cfg["categories"], "window_days": cfg["window_days"],
-            "sync_times": cfg["sync_times"], "has_s2_key": bool(cfg.get("s2_api_key")),
+            "sync_times": cfg["sync_times"],
             "has_openalex_key": bool(cfg.get("openalex_api_key")), "has_deepl_key": bool(cfg.get("deepl_api_key")),
             # only the last 4 characters, so you can see which key is saved (every request here is from a paired device)
-            "keys": {k: _tail(cfg.get(f"{k}_api_key")) for k in ("openalex", "s2", "deepl")},
+            "keys": {k: _tail(cfg.get(f"{k}_api_key")) for k in ("openalex", "deepl")},
             "openalex_usage": _oa_usage(),
             "translate_lang": cfg.get("translate_lang", "ZH-HANS"), "oa_enriched": oa, "web_version": web_version()}
 
@@ -161,7 +160,6 @@ def status():
 class ConfigIn(BaseModel):
     categories: list[str] | None = None
     window_days: int | None = None
-    s2_api_key: str | None = None
     openalex_api_key: str | None = None
     deepl_api_key: str | None = None
     translate_lang: str | None = None
@@ -201,8 +199,6 @@ def put_config(c: ConfigIn):
         cfg["categories"] = list(dict.fromkeys(cats))
     if c.window_days is not None:
         cfg["window_days"] = max(30, min(1825, c.window_days))
-    if c.s2_api_key is not None:
-        cfg["s2_api_key"] = c.s2_api_key.strip()
     if c.openalex_api_key is not None:
         cfg["openalex_api_key"] = c.openalex_api_key.strip()
     if c.deepl_api_key is not None:
@@ -455,7 +451,7 @@ def _bibtex(c: dict) -> str:
         lines.append(f"  doi = {{{c['doi']}}},")
     if c.get("pmid"):
         lines.append(f"  pmid = {{{c['pmid']}}},")
-    lines.append(f"  url = {{{c.get('url') or c['arxiv_url']}}},")
+    lines.append(f"  url = {{{c['url']}}},")
     return "\n".join(lines) + "\n}\n"
 
 
@@ -472,13 +468,13 @@ def export(kind: str = "all", fmt: str = "bibtex"):
                     "note", "url"])
         for c in cards:
             w.writerow([c["id"], c.get("doi"), c.get("pmid"), c["title"], "; ".join(c["authors"]), c["published"],
-                        c["venue"], c["citations"], int(c["liked"]), int(c["saved"]), c["note"], c.get("url") or c["arxiv_url"]])
+                        c["venue"], c["citations"], int(c["liked"]), int(c["saved"]), c["note"], c["url"]])
         body, mt, ext = "﻿" + buf.getvalue(), "text/csv", "csv"
     elif fmt == "md":
         parts = [f"# PaperScroll 导出 {stamp}\n"]
         for c in cards:
             flags = " ".join(x for x, y in (("❤", c["liked"]), ("★", c["saved"])) if y)
-            parts.append(f"## {c['title']} {flags}\n\n- DOI: [{c.get('doi') or c['id']}]({c.get('url') or c['arxiv_url']}) · {c['published']}"
+            parts.append(f"## {c['title']} {flags}\n\n- DOI: [{c.get('doi') or c['id']}]({c['url']}) · {c['published']}"
                          + (f" · {c['venue']}" if c["venue"] else "")
                          + f"\n- Authors: {', '.join(c['authors'][:8])}{' et al.' if c['n_authors'] > 8 else ''}\n"
                          + (f"- 笔记: {c['note']}\n" if c["note"] else "")

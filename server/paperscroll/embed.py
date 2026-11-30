@@ -88,11 +88,10 @@ class Index:
 
     def reload(self) -> None:
         from datetime import datetime
-        from .enrich import comment_venue
-        from .tiers import lookup
+        from .envepi import top_journals
+        top = top_journals()
         con = db.connect()
-        rows = con.execute("SELECT id, emb, published, citations, comment, journal_ref, venue, oa_venue "
-                           "FROM papers WHERE emb IS NOT NULL").fetchall()
+        rows = con.execute("SELECT id, emb, published, citations, venue FROM papers WHERE emb IS NOT NULL").fetchall()
         con.close()
         ids, vecs, pub, cites, acc = [], [], [], [], []
         for r in rows:
@@ -104,12 +103,8 @@ class Index:
             except Exception:
                 pub.append(0.0)
             cites.append(r["citations"] or 0)
-            cv, a = comment_venue(r["comment"], r["journal_ref"])
-            src = cv or r["venue"] or r["oa_venue"] or ""
-            t = lookup(src) if src else {}
-            top = t.get("ccf") == "A" or t.get("core") == "A*"
-            # 0 = preprint, 1 = accepted somewhere, 1.5 = CCF-A / CORE A* venue
-            acc.append((1.5 if top else 1.0) if (a or r["venue"] or r["oa_venue"]) else 0.0)
+            # 0 = no journal, 1 = journal article, 1.5 = top journal (top=true in the sources file)
+            acc.append((1.5 if r["venue"] in top else 1.0) if r["venue"] else 0.0)
         with self.lock:
             self.ids = ids
             self.pos = {k: i for i, k in enumerate(ids)}

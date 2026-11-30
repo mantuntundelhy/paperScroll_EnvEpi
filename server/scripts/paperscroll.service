@@ -4,12 +4,12 @@
 #   systemctl --user daemon-reload && systemctl --user enable --now paperscroll
 #   loginctl enable-linger "$USER"     # keep it running when you are logged out
 [Unit]
-Description=PaperScroll arXiv feed server
+Description=PaperScroll environmental epidemiology feed server
 After=network-online.target
 
 [Service]
-WorkingDirectory=%h/paperscroll/server
-ExecStart=%h/paperscroll/server/.venv/bin/python run.py
+WorkingDirectory=%h/paperScroll_EnvEpi/server
+ExecStart=%h/paperScroll_EnvEpi/server/.venv/bin/python run.py
 Restart=on-failure
 RestartSec=60
 

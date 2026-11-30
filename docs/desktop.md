@@ -1,16 +1,24 @@
 # Desktop app
 
-The desktop app is the easiest way to run PaperScroll: one installer, no Python, no command line. It runs the
-PaperScroll server in the background, keeps your library on your computer and lets your phone connect to it.
+The desktop app runs the PaperScroll server in the background with a tray icon and its own window, keeps your
+library on your computer and lets your phone connect to it.
+
+> **This edition has no prebuilt installers.** The installers on the original project's Releases page are the
+> arXiv version. Build the desktop app yourself ([Windows](#build-the-windows-app-yourself),
+> [Linux / macOS](#linux-and-macos)), run it from source, or simply run the server with `./start.sh`
+> ([server.md](server.md)). The environmental epidemiology edition keeps its data in its own folder
+> (`PaperScroll-EnvEpi`), so it can be installed next to the original PaperScroll without touching it.
 
 ## Install (Windows 10/11, 64-bit)
 
-1. Download `PaperScroll-Setup-<version>.exe` from [GitHub Releases](https://github.com/yanggoumao2/paperscroll/releases/latest).
+1. Build `PaperScroll-Setup-<version>.exe` ([below](#build-the-windows-app-yourself)), or take it from this
+   repository's Releases if you published one.
 2. Run it. No administrator rights are needed; it installs for your user only.
    Windows SmartScreen may say *"Windows protected your PC"* because the installer is not code-signed:
    click **More info → Run anyway**.
-3. PaperScroll opens in its own window (its own icon in the taskbar; nothing to do with your web browser). Write one sentence about your research and start scrolling. The first
-   sync downloads recent papers and the embedding model (~120 MB) in the background.
+3. PaperScroll opens in its own window (its own icon in the taskbar; nothing to do with your web browser). Pick your directions, write one sentence about your research and start
+   scrolling; then enter an OpenAlex API key under *设置 → 论文库*. The first sync downloads two years of papers
+   and the embedding model (~120 MB) in the background.
 4. When Windows asks whether PaperScroll may use the network, click **Allow** — this lets your phone on the same
    Wi-Fi reach it.
 
@@ -23,7 +31,7 @@ can still connect and papers keep syncing. Use the tray menu to open it again or
 | 连接手机… | show the pairing QR code |
 | 立即同步论文 | fetch new papers now (it also syncs twice a day by itself) |
 | 开机时自动启动 | start with Windows, so the phone can always connect |
-| 打开数据文件夹 | `%APPDATA%\PaperScroll`: database, figures, model, settings, logs |
+| 打开数据文件夹 | `%APPDATA%\PaperScroll-EnvEpi`: database, figures, model, settings, logs |
 | 退出 | stop PaperScroll |
 
 Uninstalling keeps your data folder; delete it by hand to remove everything.
@@ -62,19 +70,22 @@ anything. On Linux, `tailscale serve` may first need `sudo tailscale set --opera
 
 ## Updates
 
-Tray menu → *更新到 …* or *Settings → 关于与更新 → 检查更新 / 立即更新* downloads the new installer from GitHub
-Releases, checks its size and SHA-256 against the release's `SHA256SUMS.txt`, installs it silently and opens
-PaperScroll again. The library, likes, notes and settings in `%APPDATA%\PaperScroll` are not touched: nothing is
-rebuilt. (Windows installer only; on Linux and macOS download the new package.)
+Tray menu → *更新到 …* or *Settings → 关于与更新 → 检查更新 / 立即更新* looks at the latest release of this
+repository (`mantuntundelhy/paperScroll_EnvEpi`, set as `REPO` in `desktop/paperscroll_desktop.py`), downloads the
+new installer, checks its size and SHA-256 against the release's `SHA256SUMS.txt`, installs it silently and opens
+PaperScroll again. The library, likes, notes and settings in `%APPDATA%\PaperScroll-EnvEpi` are not touched.
+(Windows installer only; on Linux and macOS install the new package.) While the repository is private, or has no
+release, the check simply finds nothing; running from source, update with `git pull`.
 
 ## Linux and macOS
 
-The packages are built by GitHub Actions (`.github/workflows/desktop.yml`) on Ubuntu and macOS, and each build is
-started once headless and must answer the API before it is published. The window and tray have not been tried by
-hand on macOS yet; please report problems.
+GitHub Actions (`.github/workflows/desktop.yml`, run by hand or on a `v*` tag) builds the packages on Windows,
+Ubuntu and macOS; each build is started once headless and must answer the API. These builds have not been tested
+for this edition yet.
 
 - **Linux** (x86_64): `PaperScroll-<version>-linux-x86_64.tar.gz`. Unpack, run `./install.sh` (installs for your
-  user into `~/.local/share/paperscroll-app`, adds a menu entry, starts it; `./install.sh --uninstall` removes it).
+  user into `~/.local/share/paperscroll-envepi-app`, adds a menu entry, starts it; `./install.sh --uninstall`
+  removes it; the library in `~/.local/share/paperscroll-envepi` is kept).
   The window uses Qt WebEngine (bundled). The tray icon needs a desktop with a system tray (KDE, Xfce, Cinnamon;
   GNOME needs the AppIndicator extension); without one, closing the window quits PaperScroll.
 - **macOS** (Apple silicon): `PaperScroll-<version>-macos.zip`, unzip and drag *PaperScroll.app* to Applications.
@@ -83,7 +94,7 @@ hand on macOS yet; please report problems.
 Build yourself: `bash desktop/build.sh` (needs uv). Or run from source:
 
 ```bash
-git clone https://github.com/yanggoumao2/paperscroll && cd paperscroll
+git clone https://github.com/mantuntundelhy/paperScroll_EnvEpi.git && cd paperScroll_EnvEpi
 uv venv desktop/.venv --python 3.12
 uv pip install --python desktop/.venv/bin/python -r server/pyproject.toml pystray pillow pywebview
 desktop/.venv/bin/python desktop/paperscroll_desktop.py
@@ -103,7 +114,8 @@ Android app straight from the computer.
 ## How it works
 
 - `paperscroll_desktop.py` starts the same FastAPI server as `server/run.py` in a background thread, with data in
-  `%APPDATA%\PaperScroll` (`~/Library/Application Support/PaperScroll`, `~/.local/share/paperscroll`).
+  `%APPDATA%\PaperScroll-EnvEpi` (`~/Library/Application Support/PaperScroll-EnvEpi`,
+  `~/.local/share/paperscroll-envepi`).
 - It listens on all network interfaces (port 8765, or the next free one) and announces itself on the local network
   (mDNS `_paperscroll._tcp`). Every request needs the access token from pairing (`server/paperscroll/auth.py`).
 - The window is a native window with an embedded web view ([pywebview](https://pywebview.flowrl.com): the

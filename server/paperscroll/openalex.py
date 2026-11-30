@@ -22,23 +22,7 @@ URL = "https://api.openalex.org/works"
 BATCH = 50
 DAILY_CAP_NOKEY = 400      # requests/day we allow ourselves on the shared free budget (≈ 20k papers)
 DAILY_CAP_KEY = 8000       # requests/day with a personal key
-SERIES = ("lecture notes", "communications in computer and information science", "advances in intelligent systems",
-          "smart innovation", "springer proceedings", "ceur workshop")
-ARXIV_ID = re.compile(r"(?:arxiv\.org/(?:abs|pdf)/|10\.48550/arxiv\.)(\d{4}\.\d{4,5})", re.I)
-REPO_NAMES = {"arxiv", "arxiv (cornell university)", "corr", "ssrn", "zenodo", "biorxiv", "medrxiv", "research square"}
 
-
-def _venue(item: dict) -> str:
-    """First non-repository location that is a conference or journal."""
-    locs = [item.get("primary_location") or {}] + (item.get("locations") or [])
-    for loc in locs:
-        src = loc.get("source") or {}
-        name = (src.get("display_name") or "").strip()
-        if not name or name.lower() in REPO_NAMES or src.get("type") == "repository" or name.lower().startswith(SERIES):
-            continue
-        if src.get("type") in ("conference", "journal", "book series", None):
-            return name
-    return ""
 
 
 def _budget() -> tuple[str, int]:

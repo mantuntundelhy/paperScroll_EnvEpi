@@ -1,18 +1,18 @@
 ﻿; Inno Setup 7 script for the Windows installer (PaperScroll-Setup-<version>.exe). Built by build-windows.ps1.
-; Per-user install: no administrator rights needed. Data lives in %APPDATA%\PaperScroll and is kept on uninstall.
+; Per-user install: no administrator rights needed. Data lives in %APPDATA%\PaperScroll-EnvEpi and is kept on uninstall.
 
 #ifndef AppVersion
-  #define AppVersion "0.3.4"
+  #define AppVersion "1.0.0"
 #endif
 
 [Setup]
-AppId={{C2323911-C481-41E5-8C55-BECAB58F1D5F}
-AppName=PaperScroll
+AppId={{33569C4F-5F36-4F94-AE60-4556A529E71C}
+AppName=PaperScroll EnvEpi
 AppVersion={#AppVersion}
 AppPublisher=PaperScroll contributors
-AppPublisherURL=https://github.com/yanggoumao2/paperscroll
-DefaultDirName={localappdata}\Programs\PaperScroll
-DefaultGroupName=PaperScroll
+AppPublisherURL=https://github.com/mantuntundelhy/paperScroll_EnvEpi
+DefaultDirName={localappdata}\Programs\PaperScroll-EnvEpi
+DefaultGroupName=PaperScroll EnvEpi
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
@@ -46,11 +46,11 @@ Name: "desktopicon"; Description: "{cm:Desktop}"
 Source: "..\dist\desktop\PaperScroll\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\PaperScroll"; Filename: "{app}\PaperScroll.exe"
-Name: "{userdesktop}\PaperScroll"; Filename: "{app}\PaperScroll.exe"; Tasks: desktopicon
+Name: "{group}\PaperScroll EnvEpi"; Filename: "{app}\PaperScroll.exe"
+Name: "{userdesktop}\PaperScroll EnvEpi"; Filename: "{app}\PaperScroll.exe"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "PaperScroll"; \
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "PaperScroll-EnvEpi"; \
   ValueData: """{app}\PaperScroll.exe"" --background"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]

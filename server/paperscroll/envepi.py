@@ -60,6 +60,11 @@ def save_sources(s: dict) -> None:
     tmp.replace(_user_path())
 
 
+def top_journals() -> set[str]:
+    """Journals marked top=true in the sources file: tagged 顶刊 on the card and weighted by the quality knob."""
+    return {j["name"] for j in sources().get("journals", []) if j.get("top")}
+
+
 def sources_hash(s: dict | None = None) -> str:
     """Changes when the set of authors / topics / journals changes (then the whole window is fetched again)."""
     s = s or sources()

@@ -1,7 +1,8 @@
 # Server setup
 
-The server is a single Python process: it ingests arXiv, computes embeddings, ranks papers and serves both
-the JSON API and the web interface. It runs on Windows 10/11, Linux and macOS.
+The server is a single Python process: it collects environmental epidemiology papers from OpenAlex (abstracts
+from PubMed / Europe PMC, figures from PubMed Central), computes embeddings, ranks papers and serves both the JSON
+API and the web interface. It runs on Windows 10/11, Linux and macOS.
 
 - [Requirements](#requirements)
 - [Install](#install)
@@ -17,8 +18,8 @@ the JSON API and the web interface. It runs on Windows 10/11, Linux and macOS.
 |---|---|---|
 | Python | 3.11 or 3.12 | installed and managed by [uv](https://docs.astral.sh/uv/getting-started/installation/) |
 | RAM | 1 GB free | ~50 MB resident when idle; the embedding model is loaded on demand |
-| Disk | ~1 GB | model 240 MB, database ~260 MB for 50k papers, figure cache, virtualenv ~150 MB |
-| Network | outbound HTTPS | `export.arxiv.org`, `arxiv.org`, `api.openalex.org`, optionally `api.semanticscholar.org`, and Hugging Face once for the model |
+| Disk | ~1 GB | model 240 MB, database ~50 MB for 6k papers, figure cache, virtualenv ~150 MB (`start.sh` also keeps Python and the uv cache in the folder, ~250 MB) |
+| Network | outbound HTTPS | `api.openalex.org`, `eutils.ncbi.nlm.nih.gov`, `www.ebi.ac.uk`, `pmc.ncbi.nlm.nih.gov` / `cdn.ncbi.nlm.nih.gov`, and Hugging Face once for the model |
 | Uptime | the machine should stay on | sync runs at 12:35 and 23:30 local time and catches up on start if it missed one |
 
 No GPU is needed.
@@ -26,32 +27,43 @@ No GPU is needed.
 ## Install
 
 ```bash
-git clone https://github.com/yanggoumao2/paperscroll.git
-cd paperscroll/server
+git clone https://github.com/mantuntundelhy/paperScroll_EnvEpi.git
+cd paperScroll_EnvEpi
+./start.sh                   # macOS / Linux: Python, uv cache, virtualenv and data all stay in this folder
+```
+
+or, on any system:
+
+```bash
+cd paperScroll_EnvEpi/server
 uv sync
 uv run python run.py
 ```
 
-Open <http://127.0.0.1:8765>. On first start PaperScroll
+Open the printed address (`http://127.0.0.1:8765/?t=…`). On first start, finish the welcome page (it starts the
+first sync) and enter an OpenAlex API key under *设置 → 论文库* ([free](https://openalex.org/settings/api)). Then
+PaperScroll
 
-1. downloads the embedding model (`paraphrase-multilingual-MiniLM-L12-v2`, ONNX, ~240 MB) into `data/models/`;
-2. backfills the configured window (default: 90 days of 9 categories, ~50k papers) from the arXiv API in
-   7-day slices, politely spaced (arXiv asks for ≥3 s between requests);
-3. embeds every paper on the CPU (~50–60 papers/s on a laptop) and builds the search index;
-4. starts looking up citations and venues on OpenAlex in the background.
+1. fetches the followed authors' papers and the field papers of the last two years from OpenAlex (~6,000 papers,
+   2–3 minutes);
+2. downloads the embedding model (`paraphrase-multilingual-MiniLM-L12-v2`, ONNX, ~240 MB) and embeds every paper on
+   the CPU (~50–60 papers/s on a laptop);
+3. fetches missing or too-short abstracts from PubMed / Europe PMC (10–30 minutes, depending on the network);
+4. refreshes citation counts on OpenAlex weekly.
 
-You can start using the feed while this runs; *Settings → Library* shows progress. Write your research
-topic in **English** — the papers are in English and cross-lingual matching is noticeably weaker.
+You can start using the feed while this runs; *设置 → 论文库* shows progress. Write your research topic in
+**English** — the papers are in English and cross-lingual matching is noticeably weaker.
 
-> **Mainland China:** arXiv and OpenAlex are usually reachable directly. Hugging Face (model download) may need
-> a proxy the first time; set `HTTPS_PROXY` before `uv run`, or copy `data/models/` from another machine.
+> **Mainland China:** OpenAlex is usually reachable directly; PubMed / Europe PMC can be slow, which only delays the
+> abstracts. Hugging Face (model download) falls back to hf-mirror.com automatically; otherwise set `HTTPS_PROXY`
+> before starting, or copy `data/models/` from another machine.
 
 ## Run it in the background
 
 ### Windows
 
 ```powershell
-cd paperscroll\server
+cd paperScroll_EnvEpi\server
 uv sync
 powershell -ExecutionPolicy Bypass -File scripts\install-windows-task.ps1
 ```
@@ -70,7 +82,7 @@ To keep the PC from sleeping, set *Settings → System → Power → Sleep* to *
 ```bash
 mkdir -p ~/.config/systemd/user
 cp server/scripts/paperscroll.service ~/.config/systemd/user/
-# edit WorkingDirectory / ExecStart if the repository is not at ~/paperscroll
+# edit WorkingDirectory / ExecStart if the repository is not at ~/paperScroll_EnvEpi
 systemctl --user daemon-reload
 systemctl --user enable --now paperscroll
 loginctl enable-linger "$USER"        # keep running after you log out
@@ -86,9 +98,9 @@ Save as `~/Library/LaunchAgents/org.paperscroll.server.plist` (adjust the two pa
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>org.paperscroll.server</string>
-  <key>WorkingDirectory</key><string>/Users/YOU/paperscroll/server</string>
+  <key>WorkingDirectory</key><string>/Users/YOU/paperScroll_EnvEpi/server</string>
   <key>ProgramArguments</key><array>
-    <string>/Users/YOU/paperscroll/server/.venv/bin/python</string><string>run.py</string>
+    <string>/Users/YOU/paperScroll_EnvEpi/server/.venv/bin/python</string><string>run.py</string>
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -158,15 +170,15 @@ download.
 ## Updating
 
 ```bash
-cd paperscroll
+cd paperScroll_EnvEpi
 git pull
 cd server && uv sync
 # restart: Windows   Stop-ScheduledTask / Start-ScheduledTask -TaskName 'PaperScroll Server'
 #          Linux     systemctl --user restart paperscroll
 ```
 
-Interface changes (`web/`) are picked up by the phone app on its next start — it shows a *「界面有更新」(UI updated)* banner if it is open. Database migrations run automatically on start. Re-build the APK only when the release
-notes say so.
+Interface changes (`web/`) are picked up by the phone app on its next start — it shows a *「界面有更新」(UI updated)* banner if it is open. Database migrations run automatically on start. The Android app only needs rebuilding
+when its shell (`app/`) changes.
 
 ## Uninstall
 

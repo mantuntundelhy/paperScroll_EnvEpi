@@ -10,8 +10,10 @@ computer (QR code, or pick it on the same Wi-Fi and type a 6-digit code) and rem
 
 ## 1. Get the APK
 
-- **Download** `PaperScroll-<version>.apk` from [GitHub Releases](https://github.com/yanggoumao2/paperscroll/releases/latest)
-  (release-signed, Android 6.0+), **or**
+- **Download** `PaperScroll-<version>.apk` from the original project's
+  [GitHub Releases](https://github.com/yanggoumao2/paperscroll/releases/latest) (release-signed, Android 6.0+). The
+  app is only a shell: the environmental epidemiology interface and library come from your computer, so the
+  original APK works unchanged, **or**
 - **build it yourself** (below), **or**
 - if your server has a copy, open `http://<server-address>/download/PaperScroll.apk` on the phone.
 
@@ -39,7 +41,7 @@ answers, so the same pairing works at home and, with Tailscale, away from home (
 ### Windows (no Android Studio needed)
 
 ```powershell
-cd paperscroll\app
+cd paperScroll_EnvEpi\app
 # one-time: portable JDK 21 + Android SDK into ..\toolchain (~2 GB, git-ignored)
 powershell -ExecutionPolicy Bypass -File scripts\setup-android.ps1
 # build (needs Node.js 20+)
@@ -54,7 +56,7 @@ Gradle 8.11 does **not** run on JDK 22+; use JDK 21.
 ### Linux / macOS
 
 ```bash
-cd paperscroll/app
+cd paperScroll_EnvEpi/app
 export JAVA_HOME=/path/to/jdk-21
 export ANDROID_HOME=$HOME/Android/Sdk        # needs platforms;android-35 and build-tools;35.0.0
 ./build-apk.sh                               # or: ./build-apk.sh http://100.x.y.z:8766 to pre-fill

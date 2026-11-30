@@ -22,7 +22,6 @@ DEFAULT_CATEGORIES = ["envepi"]   # environmental epidemiology from OpenAlex + E
 DEFAULTS = {
     "categories": DEFAULT_CATEGORIES,
     "window_days": 730,     # journals publish more slowly than arXiv: keep two years
-    "s2_api_key": "",
     "openalex_api_key": "",
     "deepl_api_key": "",
     "translate_lang": "ZH-HANS",

@@ -1,6 +1,33 @@
 # Changelog
 
-PaperScroll is actively maintained; this file lists user-visible changes. Dates are UTC+8.
+User-visible changes of PaperScroll · environmental epidemiology edition. Dates are UTC+8.
+
+## 1.0.0 — 2026-11-30
+
+First release of the environmental epidemiology edition, adapted from PaperScroll 0.3.4.
+
+- Papers come from OpenAlex instead of arXiv: every journal article and review by 32 followed environmental
+  epidemiologists (Gasparrini, Yuming Guo, Haidong Kan, Hualiang Lin, Bell, Armstrong, Schwartz, Dominici, …), plus
+  papers on environmental-health topics in 64 high-quality journals. Toxicology-heavy topics keep population
+  studies only. Default window: two years.
+- Missing or one-sentence abstracts are fetched from PubMed / Europe PMC with their section labels.
+- Key figures from the open-access PubMed Central version; first page of an open-access PDF otherwise.
+- At a glance: structured abstracts are split by Background / Methods / Findings; unstructured ones use
+  epidemiology cues (study aim, design, effect estimates with 95% CI). Study-design tags (cohort, time series,
+  case-crossover, meta-analysis, multi-country, projection, …) replace the CS paper types.
+- Cards: journal stamp with a 顶刊 tag for top journals (replaces CCF / CORE levels), followed authors in red and
+  named in *why recommended*, links to the journal (DOI), PMC full text, PDF, PubMed and OpenAlex.
+- Settings: follow / unfollow authors via OpenAlex search (tick every profile of the same person) instead of the
+  arXiv category picker; window from 180 days to 5 years. The quality knob prefers top journals.
+- Export: BibTeX `@article` with journal, DOI and PMID; CSV and Markdown with DOI.
+- Removed: arXiv ingest, Semantic Scholar enrichment, CCF / CORE venue tables, the arXiv promo video.
+- The desktop app keeps its data in `PaperScroll-EnvEpi` and checks this repository for updates, so it can live next
+  to the original PaperScroll. `start.sh` keeps Python, the uv cache and the virtualenv inside the project folder.
+
+---
+
+The entries below are the history of the original [PaperScroll](https://github.com/yanggoumao2/paperscroll)
+(arXiv edition) up to the version this edition was adapted from.
 
 ## 0.3.4 — 2026-11-29
 

@@ -1,4 +1,4 @@
-"""Print arXiv ids of papers whose title starts with any of the given prefixes (read-only).
+"""Print OpenAlex ids of papers whose title starts with any of the given prefixes (read-only).
     server/.venv python server/dev/find_paper.py "GUARD: Anomaly" "FineART" """
 import sqlite3
 import sys
