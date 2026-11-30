@@ -2,223 +2,211 @@
   <img src="docs/images/logo.png" width="96" alt="PaperScroll logo">
 </p>
 
-<h1 align="center">PaperScroll</h1>
+<h1 align="center">PaperScroll · Environmental Epidemiology Edition</h1>
 
 <p align="center">
-  <b>Scroll arXiv like short videos — a private, self-hosted paper feed for your phone.</b><br>
-  One paper per screen · the problem, method and result at a glance · recommendations that learn from you.
+  <b>Scroll environmental epidemiology papers like short videos — a private, self-hosted paper feed for your phone.</b><br>
+  One paper per screen · background / methods / findings at a glance · new work from the field's leading researchers · recommendations that learn from you
 </p>
 
 <p align="center">
-  Inspired by <a href="https://paperdance.org">PaperDance</a> · <a href="README.zh-CN.md">中文说明</a> ·
-  <a href="docs/desktop.md">Desktop app</a> ·
+  <a href="README.zh-CN.md">中文说明</a> ·
+  <a href="docs/envepi.md">Sources and how to edit them (中文)</a> ·
   <a href="docs/server.md">Server setup</a> ·
   <a href="docs/android.md">Android app</a> ·
-  <a href="docs/ios.md">iPhone / iPad</a> ·
-  <a href="docs/how-it-works.md">How it works</a> ·
-  <a href="docs/faq.md">FAQ</a>
+  <a href="docs/ios.md">iPhone / iPad</a>
 </p>
-
-https://github.com/user-attachments/assets/83b980bd-9705-48e1-a686-40216ee145d5
-
-<p align="center"><sub>▶ One-minute introduction (English voice-over, Chinese subtitles)</sub></p>
 
 <p align="center">
-  <img src="docs/images/feed.jpg" width="820" alt="Three PaperScroll cards on a phone">
+  <img src="docs/images/feed.jpg" width="820" alt="Three cards on a phone: new papers by Gasparrini, Bell and Schwartz">
 </p>
-
-> **Status: actively maintained.** New features and fixes land regularly; see [CHANGELOG.md](CHANGELOG.md).
-> Questions, bugs or ideas: open an issue or write to **kyyang26@m.fudan.edu.cn**.
 
 ---
 
 ## Why
 
-PaperScroll is **inspired by [PaperDance](https://paperdance.org)** (纸上跳舞), which showed how pleasant it is to
-browse new papers as a swipeable feed. We built PaperScroll as an open-source, self-hosted take on that idea:
-it runs entirely on your own computer (desktop app for Windows, Linux and macOS), comes with an Android app and an iPhone/iPad home-screen app, and adds a few things of its own
-(problem / method / result at a glance, venue levels, local recommendations that learn from you).
+New environmental epidemiology papers are spread over dozens of journals, hundreds a week: heat and mortality, PM2.5
+and cardiovascular disease, wildfire smoke, climate-change attribution, green space and noise. Just following a few
+leading researchers and scanning the top journals' tables of contents takes hours.
 
+PaperScroll turns them into a feed you can swipe through. Every card shows the key figure and the three sentences of
+the abstract that state the **problem**, the **method** and the **result**; structured abstracts are split by their own
+Background / Methods / Findings sections. A few seconds tell you whether a paper deserves a closer read. Your likes,
+saves and skips quietly steer what comes next.
 
-Keeping up with arXiv means skimming hundreds of new titles a day. PaperScroll turns that into a feed you
-can swipe through on the bus: every card shows the key figure and the three sentences of the abstract that
-state the **problem**, the **method** and the **result**, so you can decide in a few seconds whether a paper
-deserves a closer read. Your likes, saves and skips quietly steer what comes next.
+Everything runs on a computer you own. There is no account, no cloud service and no LLM bill: metadata comes from
+OpenAlex, abstracts from PubMed / Europe PMC, figures from PubMed Central, and embeddings are computed locally on the
+CPU. The phone talks to your computer over your Wi-Fi at home and over [Tailscale](https://tailscale.com) elsewhere.
 
-Everything runs on a computer you own. There is no account, no cloud service and no LLM bill: papers come
-straight from arXiv, embeddings are computed locally on the CPU, and the phone talks to your computer over
-your Wi-Fi at home and over [Tailscale](https://tailscale.com) (a private network between your own devices) elsewhere.
+<p align="center">
+  <img src="docs/images/desktop.jpg" width="820" alt="Two-column layout on a computer: key figure on the left, problem, method and result on the right">
+</p>
+
+## Where the papers come from
+
+Two streams, the last two years by default, updated daily:
+
+**① Followed authors** — every journal article and review by these researchers, matched by their OpenAlex author
+profiles (checked against institution and research topics, so namesakes are left out). Cards highlight followed
+authors in red, and *why recommended* names them.
+
+| | |
+|---|---|
+| Core | Antonio Gasparrini (LSHTM) · Yuming Guo (Monash) · Haidong Kan (Fudan) · Hualiang Lin (Sun Yat-sen) |
+| Temperature, climate and health | Ben Armstrong (LSHTM) · Ana M. Vicedo-Cabrera (Bern) · Masahiro Hashizume (Tokyo) · Ho Kim (Seoul National) · Aurelio Tobías (IDAEA-CSIC) · Kristie L. Ebi (Washington) · Shilu Tong (QUT / Shanghai Jiao Tong) · Joan Ballester (ISGlobal) · Rachel Lowe (BSC) · Cunrui Huang (Tsinghua) · Wenjia Cai (Tsinghua) |
+| Air pollution and health | Michelle L. Bell (Yale) · Joel Schwartz (Harvard) · Francesca Dominici (Harvard) · Antonella Zanobetti (Harvard) · Francine Laden (Harvard) · Michael Brauer (UBC / IHME) · Bert Brunekreef (Utrecht) · Gerard Hoek (Utrecht) · Annette Peters (Helmholtz Munich) · Jonathan M. Samet (Colorado) · Aaron J. Cohen (HEI) · Kai Chen (Yale) · Renjie Chen (Fudan) · Xia Meng (Fudan) · Shanshan Li (Monash) · Tiantian Li (China CDC) |
+| Built environment | Mark J. Nieuwenhuijsen (ISGlobal) |
+
+*Settings → 论文库* lets you look up and follow more authors by name, or unfollow them.
+
+**② The field** — papers whose OpenAlex topic is environmental health and that appear in one of 64 high-quality journals.
+
+- Topics: air quality and health, climate change and health, urban green space, environment and cognitive ageing,
+  thermoregulation, noise, indoor air, endocrine-disrupting chemicals, heavy metals, statistical methods in epidemiology.
+  The last three contain many laboratory toxicology studies; only population studies are kept.
+- Journals: the Lancet family (incl. Planetary Health, Public Health, Regional Health), NEJM, the JAMA family, BMJ, the
+  Nature family (incl. Medicine, Climate Change, Sustainability, Health, Communications), Science / Science Advances,
+  PNAS, Environmental Health Perspectives, Environment International, Environmental Science & Technology, Epidemiology,
+  the American / International / European Journal of Epidemiology, JESEE, Environmental Research, Science of the Total
+  Environment, Environmental Pollution, and the main cardiovascular and respiratory journals. Full list:
+  [`server/paperscroll/envepi_sources.json`](server/paperscroll/envepi_sources.json).
+
+How to change authors, journals or topics: [docs/envepi.md](docs/envepi.md).
 
 ## Features
 
 **Reading**
 - One paper per screen; swipe (or mouse wheel / ↑↓ on a computer); pull down or tap ↻ for a fresh batch.
-- *At a glance*: the problem / method / result sentences picked out of the abstract (verbatim, never invented),
-  with numbers such as `+12.3%` or `2.5×` highlighted.
-- Every paper has a picture: the key figure from the official arXiv HTML version, or the first page of the PDF when
-  there is none; tap for a full-screen, zoomable view.
-- Method name and paper type (benchmark, dataset, survey, real-robot, theory) as a kicker above the title.
-- Venue stamp with its level, e.g. **CVPR 2026 · CCF-A · CORE A\***, from the CCF list and the CORE ranking
-  (computer science only).
-- Citation counts and published venues from [OpenAlex](https://openalex.org) (optionally Semantic Scholar).
-- Links to code and project pages found in the abstract; page and figure counts from the arXiv comment.
-- *Close reading*: the full abstract with each sentence coloured by its role, plus PDF / HTML / arXiv links.
-- On-demand translation with DeepL (free key): a whole card, the close reading, or just the selected text.
-- Paper and night themes, font size, and three densities: 精简 (method only, larger figure), 标准, 详读 (text
-  complete, every author).
-- On a computer each paper is a two-column spread that fills the screen; phones and tablets in portrait get cards.
-- The interface is in Simplified Chinese (papers stay in English); an English UI is on the roadmap.
+- *At a glance*: problem / method / result sentences — by section for structured abstracts, otherwise picked by study
+  aim, design and effect estimates (RR / OR / HR, 95% CI). Always verbatim, never invented; numbers highlighted.
+- Study-design tags above the title: cohort, time series, case-crossover, cross-sectional, meta-analysis, systematic
+  review, Mendelian randomisation, quasi-experiment, multi-country/multi-city, projection, methods.
+- Open-access papers show the first figure of their PubMed Central full text, otherwise the first page of an open PDF;
+  tap for a full-screen view.
+- Journal stamp, publication date, citation count (OpenAlex, refreshed weekly), authors and institutions.
+- *Close reading*: the whole abstract coloured by sentence role, with links to the journal (DOI), the free PMC full
+  text, the PDF, PubMed and OpenAlex.
+- On-demand translation (DeepL, a free key is enough).
+- Paper / night themes, adjustable font size, three density levels; two columns on a computer, single cards on phones.
 
-**Recommending**
-- First run: pick your field (16 presets — AI, robotics, mathematics, physics, statistics, biology, economics, …),
-  then tap suggested topics, write one English sentence, or leave it empty.
-- Ranking by semantic similarity (multilingual MiniLM embeddings), keyword match (SQLite FTS5 / BM25),
-  freshness and venue quality.
-- Learns from likes, saves, notes, opening figures, close reading and links (more like these) and from
-  "not interested" and instant swipes (fewer). **Dwell time is not used** — a screen left on while you are away is
-  not interest. Several interests are tracked separately. Settings → 重置推荐系统 starts over.
-- Four knobs: recency, topical strictness, quality (accepted / highly cited) and novelty; occasional
-  *adjacent-field* cards keep you out of a bubble.
-- Every card says why it was picked ("top 1% match · mentions *diffusion policy*").
+**Recommendations**
+- On first start pick the directions you care about (heat/cold, air pollution, wildfire smoke, climate attribution and
+  projection, extreme weather, green space/noise, chemical exposures, methods, multi-country collaboration) and a
+  suggested topic, or write one sentence in English.
+- Ranked by semantic similarity (multilingual MiniLM embeddings), keyword matches (SQLite FTS5 / BM25), recency and citations.
+- Learns from likes, saves, notes, figure views, close reading and link clicks; *not interested* and quick skips count
+  against. Several interests are recognised and served separately.
+- Four knobs (recency, fit, quality, novelty) and occasional adjacent-field cards against filter bubbles.
 
-**Keeping**
-- Library of liked / saved / noted / hidden papers with margin notes.
-- Export to BibTeX, Markdown, CSV or JSON.
-- Daily sync of the arXiv categories you choose (all 155, listed with Chinese and English names, select / clear by
-  field), keeping a rolling window (90 days by default; liked, saved and noted papers are never pruned).
+**Library and export**
+- Liked / saved / annotated / hidden lists with margin notes.
+- Export to BibTeX (`@article` with journal, DOI and PMID), Markdown, CSV or JSON — ready for Zotero or EndNote.
+- Liked, saved and annotated papers are never pruned.
 
-**Running**
-- Desktop app for Windows, Linux and macOS: no Python needed, its own window, tray icon, starts at login,
-  updates itself in place (the library is kept).
-- Phones: Android app (pair by QR code); iPhone / iPad via Safari → *Add to Home Screen*, no App Store needed.
-  Both load the interface from your computer, so UI updates need no reinstall.
-- Same Wi-Fi: just works. Away from home: Tailscale, set up step by step in Settings. Only paired devices get in.
-- About 0.6 GB for ~50k papers, near-zero CPU when idle.
-
-<p align="center">
-  <img src="docs/images/desktop.png" width="820" alt="PaperScroll on a computer: figure and the rest of the abstract on the left, problem / method / result on the right">
-</p>
-
-## Architecture
-
-```
- ┌───────────── your computer ─────────────┐          ┌──── your phone ────┐
- │ arXiv API ──► ingest ──► SQLite + FTS5   │          │                    │
- │ arXiv HTML ─► key figure, affiliations   │  private │  PaperScroll APK   │
- │ OpenAlex ───► citations, venue           │◄────────►│  (Capacitor shell) │
- │ fastembed ──► local embeddings (CPU)     │ network  │   or any browser   │
- │ FastAPI ────► /api/feed, /api/... + web/ │ Tailscale│                    │
- └──────────────────────────────────────────┘          └────────────────────┘
-```
-
-| Path | What |
-|---|---|
-| `server/` | Python backend: ingest, enrichment, ranking, HTTP API ([details](docs/how-it-works.md)) |
-| `web/` | The interface — plain HTML/CSS/JS, no build step, served by the backend |
-| `desktop/` | Desktop app (tray, own window, updates), PyInstaller spec, Windows installer, Linux / macOS build |
-| `app/` | Android shell (Capacitor 7) and build scripts |
-| data folder | Database, figure cache, model, `config.json`, logs: `%APPDATA%\PaperScroll`, `~/Library/Application Support/PaperScroll`, `~/.local/share/paperscroll` (desktop app) or `data/` (running `server/run.py`) |
-| `docs/` | Guides |
+**Phones**
+- Android app (pair by QR code); iPhone / iPad via Safari *Add to Home Screen*. The interface is served by your
+  computer, so the original PaperScroll Android app works with this edition too.
+- Same Wi-Fi works directly; elsewhere use Tailscale. Only paired devices get access.
 
 ## Quick start
 
-### 1. Computer: install PaperScroll
+### 1. Computer: run from source
 
-Download the package for your system from [Releases](https://github.com/yanggoumao2/paperscroll/releases/latest):
-
-| System | File | Install |
-|---|---|---|
-| Windows 10 / 11 | `PaperScroll-Setup-<version>.exe` | Run it; no administrator rights. SmartScreen may warn (the installer is not code-signed): *More info → Run anyway*. When Windows asks whether PaperScroll may use the network, click **Allow** |
-| Linux (x86_64) | `PaperScroll-<version>-linux-x86_64.tar.gz` | Unpack and run `./install.sh` (installs for your user, adds a menu entry) |
-| macOS (Apple silicon) | `PaperScroll-<version>-macos.zip` | Unzip, drag PaperScroll to Applications; the first time right-click → *Open* (not notarised) |
-
-> Linux and macOS packages are available from v0.3.1 on, built and start-tested by GitHub Actions; the macOS window
-> and tray have not been tried on a real Mac yet — please report problems.
-
-Pick your field and topic, and PaperScroll downloads papers and the embedding model (~120 MB) in the background
-(the first library takes 10–30 minutes; you can use it meanwhile). It then stays in the tray, starts at login and
-syncs daily. Closing the window does not quit it; reopen it from the tray icon.
-
-### 2. Phone: scan to pair
-
-On the computer: tray icon → *连接手机…* (or *Settings → 手机连接*) shows a QR code and a 6-digit code.
-
-**Android**
-1. Scan the QR code with the camera or a browser.
-2. Without the app, the page offers the APK (Android 6.0+); install it, come back and tap *用 App 打开*.
-3. Or open the app and scan from there, or pick your computer under *同一个 Wi-Fi 下的电脑* and type the code.
-
-**iPhone / iPad** (no App Store version; *Add to Home Screen* gives the same full-screen app)
-1. Scan the QR code with the Camera app and open the link in **Safari** (from WeChat: *Open in Safari* first).
-2. Tap *开始使用* — the device is paired.
-3. Safari → *Share* → *Add to Home Screen* → *Add*; from now on open PaperScroll from its icon.
-
-Details: [docs/android.md](docs/android.md), [docs/ios.md](docs/ios.md).
-
-### 3. Away from home (optional)
-
-Not needed on the same Wi-Fi. To read in the lab or on the train, open *Settings → 手机连接 → 在外面也能用* on the
-computer and follow the buttons: install [Tailscale](https://tailscale.com) → sign in → turn on access; install
-Tailscale on the phone too (App Store / Google Play / official APK), sign in with the same account and scan the
-QR code again. The phone then uses whichever address answers. Tailscale is free, encrypts the traffic between your
-own devices and needs no public IP. Details: [docs/desktop.md](docs/desktop.md).
-
-### 4. Updates
-
-Tray menu or *Settings → 关于与更新*: the Windows app downloads, verifies and installs the new version and reopens;
-the library, likes, notes and settings are kept, nothing is rebuilt. Phones get the new interface automatically.
-
-<details>
-<summary>Run from source (developers, macOS, Linux)</summary>
-
-You need Python 3.11–3.12 and [uv](https://docs.astral.sh/uv/).
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/) — it installs Python 3.12 and every dependency
+itself. Works on macOS, Linux and Windows.
 
 ```bash
-git clone https://github.com/yanggoumao2/paperscroll.git
-cd paperscroll/server
-uv sync                      # creates server/.venv with the dependencies
-uv run python run.py         # prints the address with your access token: http://127.0.0.1:8765/?t=…
+git clone https://github.com/mantuntundelhy/paperScroll_EnvEpi.git
+cd paperScroll_EnvEpi
+./start.sh            # macOS / Linux; Python, dependencies and the database all stay inside this folder
 ```
 
-Open the printed address. Background service: [docs/server.md](docs/server.md#run-it-in-the-background).
-Tray app from source: `python desktop/paperscroll_desktop.py` ([docs/desktop.md](docs/desktop.md)).
-Phones: [docs/android.md](docs/android.md), [docs/ios.md](docs/ios.md).
-</details>
+Windows (PowerShell):
+
+```powershell
+cd paperScroll_EnvEpi\server
+uv sync
+uv run python run.py
+```
+
+Open the printed address `http://127.0.0.1:8765/?t=…` (it carries your access token).
+
+### 2. First start
+
+1. On the welcome page pick your directions and topic, then *开始刷*; papers start downloading in the background.
+2. In *Settings → 论文库* enter an **OpenAlex API key** and save ([free](https://openalex.org/settings/api)). Without a
+   key everyone on your network shares a $0.10/day budget that runs out quickly; a key gives $1/day, and a full
+   sync needs only a few dozen requests.
+3. The first library takes 2–3 minutes to fetch (~6,000 papers), a few minutes to download the embedding model
+   (~120 MB) and embed, then fetches missing abstracts from PubMed (10–30 minutes depending on your network). You can
+   use the feed meanwhile.
+
+It then syncs at 12:35 and 23:30 every day while the computer is on. To start it at login and keep it running, see
+[docs/server.md](docs/server.md#run-it-in-the-background).
 
 If huggingface.co is unreachable (e.g. mainland China), the model is downloaded from hf-mirror.com automatically.
 
+### 3. Phone: scan to pair
+
+On the computer open *Settings → 手机连接* for a QR code and a 6-digit code.
+
+- **Android**: scan the code with the camera or a browser; without the app the page offers the APK (the one from the
+  [original releases](https://github.com/yanggoumao2/paperscroll/releases/latest) works), then tap *用 App 打开*.
+- **iPhone / iPad**: scan with the Camera app, open the link in **Safari**, tap *开始使用*, then *Share → Add to Home Screen*.
+
+Details: [docs/android.md](docs/android.md), [docs/ios.md](docs/ios.md).
+
+### 4. Away from home (optional)
+
+*Settings → 手机连接 → 在外面也能用* walks you through [Tailscale](https://tailscale.com): install, sign in, turn on
+access; install Tailscale on the phone with the same account and scan the QR code again. It is free, encrypts the
+traffic between your own devices and exposes nothing to the internet. Details:
+[docs/server.md](docs/server.md#reach-it-from-your-phone).
+
 ## Configuration
 
-Most settings live in the app (*Settings*): research topic and keywords, the four ranking knobs, theme,
-font size, density, arXiv categories, retention window, API keys (shown by their last 4 characters once saved,
-with today's OpenAlex usage) and resetting the recommender. They are stored in `data/config.json` and the
-database. See [docs/configuration.md](docs/configuration.md) for every option, including environment variables.
+Most settings live in the app: topic and keywords, the four ranking knobs, theme, font size, density, followed
+authors, retention window (180 days to 5 years), OpenAlex / DeepL keys, resetting the recommender.
 
-Optional free API keys make enrichment faster:
-- **OpenAlex** (citations, venues) — <https://openalex.org/settings/api>. Without a key PaperScroll uses
-  the small anonymous daily budget and backfills over a few days.
-- **Semantic Scholar** (TL;DR summaries) — <https://www.semanticscholar.org/product/api>.
+| File | Content |
+|---|---|
+| `data/config.json` | port, sync times, retention window, API keys, access token (git-ignored) |
+| `data/sources.json` | written once you change followed authors in Settings; takes precedence from then on |
+| `server/paperscroll/envepi_sources.json` | default followed authors, topics and journals |
+| `data/paperscroll.db` | papers, embeddings, full-text index, your likes / saves / notes |
+
+Back up `data/paperscroll.db` and `data/config.json` to keep your library. Other options and environment variables:
+[docs/configuration.md](docs/configuration.md).
+
+## Differences from the original PaperScroll
+
+| | Original | Environmental epidemiology edition |
+|---|---|---|
+| Papers | arXiv categories | OpenAlex: followed authors + environmental-health topics × top journals |
+| Abstracts | arXiv | OpenAlex; PubMed / Europe PMC originals (with section labels) when missing or too short |
+| Figures | first figure of the arXiv HTML / PDF first page | first figure of the PMC open-access full text / open PDF first page |
+| At a glance | CS cues (we propose / outperforms …) | structured-abstract sections; epidemiology cues (aimed to / case-crossover / 95% CI …) |
+| Type tags | benchmark, dataset, real robot, theory … | study design: cohort, time series, case-crossover, meta-analysis … |
+| Settings | arXiv category picker | followed authors (OpenAlex search, tick every profile of the same person) |
+| Default window | 90 days | 2 years |
+| Export | arXiv `@misc` | journal `@article` (DOI, PMID) |
+
+## Known limitations
+
+- Only PMC open-access papers have a key figure; most publishers block direct PDF downloads, so those cards are text only.
+- Entries without an abstract are not recommended — mostly ISEE conference abstracts in *Environmental Epidemiology*
+  and Lancet / Nature comments and correspondence.
+- Every paper of a followed author is included, including collaborations outside environmental health; ranking pushes
+  the ones unrelated to your topic down.
+- The desktop installer and Android build scripts (`desktop/`, `app/`) come from the original project and have not
+  been rebuilt or tested for this edition.
 
 ## Privacy and security
 
-- Your topic, interactions and notes never leave your computer. Outgoing requests go only to arXiv,
-  OpenAlex and (if configured) Semantic Scholar, and contain paper identifiers only.
-- Only devices **paired** with the computer can use it (QR code, or a 6-digit code valid for 10 minutes and
-  5 attempts). The server listens on the local network so phones on the same Wi-Fi can connect; never forward the
-  port to the internet — use Tailscale away from home. See [docs/server.md](docs/server.md#security).
-
-## Roadmap
-
-- [ ] English interface (i18n)
-- [x] PDF first page for papers without a usable figure
-- [ ] Optional on-device or local-LLM one-line summaries
-- [x] Release-signed APK in GitHub Releases; iPhone/iPad as a Home Screen web app
-- [x] Windows desktop installer with QR pairing for phones
-- [x] macOS / Linux packages (CI builds)
-- [x] Step-by-step Tailscale set-up, in-app updates
-- [ ] Journal and conference papers (OpenAlex), OpenReview
-- [ ] Native iOS shell (needs a Mac and an Apple developer account — contributions welcome)
-- [ ] bioRxiv and other preprint servers; author / venue follow lists
+- Your topic, reading history and notes stay on your computer. Outgoing requests go only to OpenAlex, PubMed /
+  Europe PMC and PubMed Central, and contain only author / journal / topic ids and the papers' DOIs and PMIDs.
+- Only devices **paired** with the computer get access (QR code or a 6-digit code, valid for 10 minutes, 5 attempts).
+  Do not expose the port to the internet; use Tailscale when away. See [docs/server.md](docs/server.md#security).
 
 ## Acknowledgements
 
@@ -226,5 +214,5 @@ Adapted from [PaperScroll](https://github.com/yanggoumao2/paperscroll) by Kunyu 
 
 ## License
 
-[MIT](LICENSE) © 2026 Kunyu Yang. Paper metadata, abstracts and figures belong to their authors and are shown
-under arXiv's terms; PaperScroll only caches them locally for personal reading.
+[MIT](LICENSE) © 2026 Kunyu Yang. Paper metadata, abstracts and figures belong to their authors and publishers;
+this software only caches them locally for personal reading.
