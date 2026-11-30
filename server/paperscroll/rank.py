@@ -131,9 +131,12 @@ def _outside_categories(con) -> set[str]:
     keep = {r["id"] for r in con.execute(
         "SELECT id FROM interactions WHERE liked=1 OR saved=1 OR (comment IS NOT NULL AND comment!='')")}
     out = set()
-    for r in con.execute("SELECT id, categories FROM papers"):
+    for r in con.execute("SELECT id, categories, (abstract IS NULL OR length(abstract) < 80) AS noabs FROM papers"):
         pc = (r["categories"] or "").split()
-        if r["id"] not in keep and not any(c in cats or c.split(".")[0] in cats for c in pc):
+        if r["id"] in keep:
+            continue
+        # no abstract (yet): nothing to show on the card, so it is not recommended until Europe PMC fills it in
+        if r["noabs"] or not any(c in cats or c.split(".")[0] in cats for c in pc):
             out.add(r["id"])
     return out
 
@@ -293,61 +296,74 @@ def _tldr_fallback(abstract: str) -> str:
     return out
 
 
+def _topic_zh() -> dict:
+    from . import envepi
+    return {t["name"]: t.get("zh") or t["name"] for t in envepi.sources().get("topics", [])}
+
+
 def card(row, inter=None) -> dict:
     authors = json.loads(row["authors"] or "[]")
     names = [a["name"] for a in authors]
+    followed = [x.strip() for x in (row["followed"] or "").split(",") if x.strip()]
+    # the followed authors as they are spelled in this paper's author list (for highlighting)
+    followed_names = [a["name"] for a in authors if a.get("f")]
     affs = json.loads(row["affiliations"]) if row["affiliations"] else []
-    if not affs:   # occasionally the arXiv API itself carries affiliations
-        for a in authors:
+    if not affs:   # institutions from OpenAlex: the followed authors' first, then in author order
+        order = sorted(authors, key=lambda a: not a.get("f"))
+        for a in order:
             for x in a.get("aff") or []:
                 if x not in affs:
                     affs.append(x)
-    cv, accepted = comment_venue(row["comment"], row["journal_ref"])
-    oa_venue = row["oa_venue"] if "oa_venue" in row.keys() else None
-    if cv and re.search(r"\bfindings\b", row["comment"] or "", re.I):
-        cv = "Findings of " + cv          # Findings tracks are not the main conference
-    if oa_venue and "findings" in oa_venue.lower():
-        cv = cv if cv.startswith("Findings") else ""
-    src = cv or row["venue"] or oa_venue or ""
-    t = tiers.lookup(src)
-    year = re.search(r"\b20\d\d\b", src or "")
-    if src and len(src) > 30 and not t["short"]:
-        src = src[:28].rsplit(" ", 1)[0] + "…"
-    venue = cv or ((t["short"] + (" " + year.group(0) if year else "")) if t["short"] else "") or src
-    cats = (row["categories"] or "").split()
+    journal = row["venue"] or row["journal_ref"] or ""
     pid = row["id"]
     g = glance.analyze(row["title"], row["abstract"], row["comment"])
+    doi = row["doi"] or ""
+    pmid, pmcid = row["pmid"] or "", row["pmcid"] or ""
+    url = f"https://doi.org/{doi}" if doi else (row["landing"] or f"https://openalex.org/{pid}")
+    pmc_url = f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/" if pmcid else ""
+    topic = row["primary_cat"] or ""
+    topic_zh = _topic_zh().get(topic, topic)
     return {
         "id": pid,
         "title": g["title"],
         "glance": {k: g[k] for k in ("problem", "method", "result", "name", "kinds", "code", "project", "code_soon", "pages", "figures")},
         "sents": g["sents"], "roles": g["roles"],
-        "tldr": glance.clean(row["tldr"] or _tldr_fallback(row["abstract"])),
+        "tldr": glance.clean(row["tldr"] or _tldr_fallback(" ".join(g["sents"]) or row["abstract"])),
         "tldr_src": "s2" if row["tldr"] else "abstract",
         "abstract": glance.clean(row["abstract"]),
         "authors": names,
         "n_authors": len(names),
         "first_author": names[0] if names else "",
         "last_author": names[-1] if len(names) > 1 else "",
+        "followed": followed,
+        "followed_names": followed_names,
         "affiliations": affs[:4],
-        "venue": venue,
-        "accepted": bool(accepted or row["venue"] or oa_venue),
-        "tier": {"ccf": t["ccf"], "core": t["core"]},
+        "venue": journal,
+        "journal": journal,
+        "accepted": True,
+        "tier": {"ccf": None, "core": None},
         "citations": row["citations"],
-        "primary": row["primary_cat"],
-        "tags": [CAT_NAMES.get(c, c) for c in cats[:4]],
-        "categories": cats,
+        "primary": topic_zh,
+        "topic": topic,
+        "tags": [topic_zh] if topic_zh else [],
+        "categories": (row["categories"] or "").split(),
         "published": (row["published"] or "")[:10],
-        "comment": row["comment"],
+        "comment": "",
+        "wtype": row["wtype"] or "",
         "has_fig": row["fig_state"] == 1,
         "fig_state": row["fig_state"],
-        # state 0/3 = not looked up yet / transient error: let the image endpoint try lazily
-        "fig": f"/api/img/{pid}",                 # no figure in the HTML: the server sends the PDF's first page
+        # no PMC figure: the server tries the first page of an open-access PDF, otherwise the card has no picture
+        "fig": f"/api/img/{pid}" if (row["fig_state"] != 2 or row["oa_pdf"]) else None,
         "fig_page": row["fig_state"] == 2,
-        "arxiv_url": f"https://arxiv.org/abs/{pid}",
-        "pdf_url": f"https://arxiv.org/pdf/{pid}",
-        "html_url": f"https://arxiv.org/html/{pid}",
-        "doi": row["doi"],
+        "url": url,
+        "arxiv_url": url,                       # older clients share / export this field
+        "pdf_url": row["oa_pdf"] or (pmc_url + "pdf/" if pmc_url else "") or url,
+        "has_pdf": bool(row["oa_pdf"] or pmc_url),
+        "html_url": pmc_url or row["landing"] or url,
+        "pmc_url": pmc_url,
+        "pubmed_url": f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/" if pmid else "",
+        "openalex_url": f"https://openalex.org/{pid}",
+        "doi": doi, "pmid": pmid, "pmcid": pmcid,
         "liked": bool(inter and inter["liked"]),
         "saved": bool(inter and inter["saved"]),
         "hidden": bool(inter and inter["hidden"]),

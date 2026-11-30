@@ -1,4 +1,4 @@
-"""Background pipeline: arXiv ingest -> local embeddings -> index reload -> prune -> S2 enrichment.
+"""Background pipeline: OpenAlex ingest -> local embeddings -> Europe PMC abstracts -> prune -> citation refresh.
 Runs once at startup if needed, then at the configured local times (default 12:35 and 23:30)."""
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import arxiv, config, db, embed, enrich, openalex
+from . import config, db, embed, envepi, europepmc, openalex
 
 log = logging.getLogger("paperscroll.jobs")
 
-STATUS: dict = {"state": "idle", "step": "", "ingest": "", "embed": "", "s2": "", "openalex": "", "last_sync": None,
+STATUS: dict = {"state": "idle", "step": "", "ingest": "", "embed": "", "s2": "", "openalex": "", "epmc": "", "last_sync": None,
                 "last_error": None}
 _stop = threading.Event()
 _run_lock = threading.Lock()
@@ -22,8 +22,12 @@ def _utc(s: str) -> datetime:
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
+def _needs_backfill() -> bool:
+    return db.kv_get("envepi_synced") != envepi.sources_hash()
+
+
 def _unsynced() -> set[str]:
-    return set(config.load()["categories"]) - set(json.loads(db.kv_get("synced_cats") or "[]"))
+    return {"envepi"} if _needs_backfill() else set()
 
 
 def run_pipeline(full: bool = False) -> None:
@@ -32,32 +36,32 @@ def run_pipeline(full: bool = False) -> None:
     again = False
     try:
         cfg = config.load()
-        cats = cfg["categories"]
         window = int(cfg["window_days"])
         now = datetime.now(timezone.utc)
         STATUS.update(state="running", last_error=None)
 
-        synced_cats = set(json.loads(db.kv_get("synced_cats") or "[]"))
-        new_cats = [c for c in cats if c not in synced_cats]
-        old_cats = [c for c in cats if c in synced_cats]
-        con = db.connect()
-        latest = con.execute("SELECT MAX(published) AS m FROM papers").fetchone()["m"]
-        con.close()
-
-        STATUS["step"] = "arXiv"
+        STATUS["step"] = "OpenAlex 论文"
         prog = lambda s: STATUS.__setitem__("ingest", s)
-        if new_cats:      # first run or newly added categories: backfill the whole window
-            arxiv.ingest(new_cats, now - timedelta(days=window), now, progress=prog)
-            db.kv_set("synced_cats", json.dumps(sorted(synced_cats | set(new_cats))))
-        if old_cats:      # incremental: from 3 days before the newest paper we have
-            since = (_utc(latest) - timedelta(days=3)) if (latest and not full) else now - timedelta(days=window)
-            arxiv.ingest(old_cats, since, now, progress=prog)
+        h = envepi.sources_hash()
+        if full or _needs_backfill():   # first run, or authors / topics / journals changed: fetch the whole window
+            envepi.ingest(now - timedelta(days=window), progress=prog)
+            db.kv_set("envepi_synced", h)
+            db.kv_set("synced_cats", json.dumps(["envepi"]))
+        else:                           # journals post-date papers and OpenAlex indexes them late: look back 60 days
+            envepi.ingest(now - timedelta(days=60), progress=prog)
 
         STATUS["step"] = "embedding"
         embed.embed_pending(_stop, STATUS)
+        embed.INDEX.reload()            # the feed can start while the abstracts are being upgraded
+
+        STATUS["step"] = "Europe PMC"
+        if europepmc.enrich_pending(_stop, STATUS):
+            STATUS["step"] = "embedding"
+            embed.embed_pending(_stop, STATUS)
 
         STATUS["step"] = "pruning"
-        cutoff = (now - timedelta(days=window + 2)).isoformat()
+        envepi.cleanup()
+        cutoff = (now - timedelta(days=window + 2)).date().isoformat()
         with db.writer() as w:
             w.execute("DELETE FROM papers WHERE published < ? AND id NOT IN "
                       "(SELECT id FROM interactions WHERE liked=1 OR saved=1 OR comment IS NOT NULL)", (cutoff,))
@@ -66,18 +70,14 @@ def run_pipeline(full: bool = False) -> None:
         STATUS["last_sync"] = datetime.now().isoformat(timespec="minutes")
         db.kv_set("last_sync", STATUS["last_sync"])
 
-        STATUS["step"] = "OpenAlex"
+        STATUS["step"] = "OpenAlex 引用数"
         openalex.enrich_pending(_stop, STATUS)
-        embed.INDEX.reload()
-
-        STATUS["step"] = "Semantic Scholar"
-        enrich.enrich_pending(_stop, STATUS)
-        embed.INDEX.reload()   # citation/venue features changed
+        embed.INDEX.reload()   # citation features changed
         STATUS.update(state="idle", step="")
-        again = bool(_unsynced())   # categories were added while this run was going: fetch them now
+        again = _needs_backfill()   # authors / topics / journals were edited while this run was going
     except Exception as ex:
         log.exception("pipeline failed")
-        STATUS.update(state="error", last_error=repr(ex))
+        STATUS.update(state="error", last_error=str(ex))
     finally:
         _run_lock.release()
     if again and not _stop.is_set():
@@ -113,13 +113,13 @@ def start() -> None:
     # catch up on start: never synced, categories changed, or last sync > 12 h ago
     last = STATUS["last_sync"]
     stale = (not last) or (datetime.now() - datetime.fromisoformat(last) > timedelta(hours=12))
-    synced = set(json.loads(db.kv_get("synced_cats") or "[]"))
+    synced = db.kv_get("envepi_synced")
     profile = json.loads(db.kv_get("profile") or "{}")
     if not synced and not (profile.get("topic") or "").strip():
         # fresh install: the first-run page asks for the field (categories) first; saving it starts the sync
         log.info("waiting for the first-run setup before the first sync")
         return
-    if stale or set(config.load()["categories"]) - synced:
+    if stale or _needs_backfill():
         trigger()
 
 

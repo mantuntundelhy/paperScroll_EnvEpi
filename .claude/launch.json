@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "paperscroll", "runtimeExecutable": "/Users/hongyulin/Desktop/paperScroll/start.sh", "runtimeArgs": [], "port": 8765 }
+  ]
+}

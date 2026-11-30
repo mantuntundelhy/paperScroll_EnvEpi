@@ -1,0 +1,556 @@
+{
+ "_doc": "PaperScroll 环境流行病学数据源：关注作者（OpenAlex 作者 ID）+ 领域论文（主题 ∩ 高质量期刊）。可直接编辑，重启或在设置里点同步后生效。 epi_only_topics：这些主题里实验毒理研究很多，只保留人群研究（标题或摘要提到队列、参与者、死亡率等）。",
+ "authors": [
+  {
+   "name": "Antonio Gasparrini",
+   "openalex": [
+    "A5027193250"
+   ],
+   "inst": "LSHTM"
+  },
+  {
+   "name": "Yuming Guo",
+   "openalex": [
+    "A5100604759"
+   ],
+   "inst": "Monash"
+  },
+  {
+   "name": "Haidong Kan",
+   "openalex": [
+    "A5013092108",
+    "A5143693971",
+    "A5103656577"
+   ],
+   "inst": "Fudan"
+  },
+  {
+   "name": "Hualiang Lin",
+   "openalex": [
+    "A5018463869",
+    "A5085340388"
+   ],
+   "inst": "Sun Yat-sen"
+  },
+  {
+   "name": "Michelle L. Bell",
+   "openalex": [
+    "A5010365641"
+   ],
+   "inst": "Yale"
+  },
+  {
+   "name": "Ben Armstrong",
+   "openalex": [
+    "A5090887534"
+   ],
+   "inst": "LSHTM"
+  },
+  {
+   "name": "Joel Schwartz",
+   "openalex": [
+    "A5046557560",
+    "A5087378236",
+    "A5103256863"
+   ],
+   "inst": "Harvard"
+  },
+  {
+   "name": "Francesca Dominici",
+   "openalex": [
+    "A5007008626"
+   ],
+   "inst": "Harvard"
+  },
+  {
+   "name": "Antonella Zanobetti",
+   "openalex": [
+    "A5065934506"
+   ],
+   "inst": "Harvard"
+  },
+  {
+   "name": "Francine Laden",
+   "openalex": [
+    "A5024488327"
+   ],
+   "inst": "Harvard"
+  },
+  {
+   "name": "Ana M. Vicedo-Cabrera",
+   "openalex": [
+    "A5108269745"
+   ],
+   "inst": "Bern"
+  },
+  {
+   "name": "Masahiro Hashizume",
+   "openalex": [
+    "A5006719537"
+   ],
+   "inst": "Tokyo"
+  },
+  {
+   "name": "Ho Kim",
+   "openalex": [
+    "A5100363762"
+   ],
+   "inst": "Seoul National"
+  },
+  {
+   "name": "Aurelio Tobías",
+   "openalex": [
+    "A5033990372"
+   ],
+   "inst": "IDAEA-CSIC"
+  },
+  {
+   "name": "Kristie L. Ebi",
+   "openalex": [
+    "A5015997009"
+   ],
+   "inst": "Washington"
+  },
+  {
+   "name": "Shilu Tong",
+   "openalex": [
+    "A5066720510"
+   ],
+   "inst": "QUT / Shanghai Jiao Tong"
+  },
+  {
+   "name": "Michael Brauer",
+   "openalex": [
+    "A5082018855",
+    "A5158998501"
+   ],
+   "inst": "UBC / IHME"
+  },
+  {
+   "name": "Bert Brunekreef",
+   "openalex": [
+    "A5025017022"
+   ],
+   "inst": "Utrecht"
+  },
+  {
+   "name": "Gerard Hoek",
+   "openalex": [
+    "A5111542270"
+   ],
+   "inst": "Utrecht"
+  },
+  {
+   "name": "Mark J. Nieuwenhuijsen",
+   "openalex": [
+    "A5023963030",
+    "A5160704397"
+   ],
+   "inst": "ISGlobal"
+  },
+  {
+   "name": "Joan Ballester",
+   "openalex": [
+    "A5004971197"
+   ],
+   "inst": "ISGlobal"
+  },
+  {
+   "name": "Rachel Lowe",
+   "openalex": [
+    "A5020097125"
+   ],
+   "inst": "BSC"
+  },
+  {
+   "name": "Annette Peters",
+   "openalex": [
+    "A5088727034",
+    "A5158300683"
+   ],
+   "inst": "Helmholtz Munich"
+  },
+  {
+   "name": "Jonathan M. Samet",
+   "openalex": [
+    "A5029251327"
+   ],
+   "inst": "Colorado"
+  },
+  {
+   "name": "Aaron J. Cohen",
+   "openalex": [
+    "A5015515466"
+   ],
+   "inst": "HEI"
+  },
+  {
+   "name": "Kai Chen",
+   "openalex": [
+    "A5100437946"
+   ],
+   "inst": "Yale"
+  },
+  {
+   "name": "Renjie Chen",
+   "openalex": [
+    "A5100694762",
+    "A5123165898",
+    "A5112311247"
+   ],
+   "inst": "Fudan"
+  },
+  {
+   "name": "Xia Meng",
+   "openalex": [
+    "A5013523273"
+   ],
+   "inst": "Fudan"
+  },
+  {
+   "name": "Cunrui Huang",
+   "openalex": [
+    "A5054118126",
+    "A5133780945"
+   ],
+   "inst": "Tsinghua"
+  },
+  {
+   "name": "Wenjia Cai",
+   "openalex": [
+    "A5016144119",
+    "A5113423255"
+   ],
+   "inst": "Tsinghua"
+  },
+  {
+   "name": "Shanshan Li",
+   "openalex": [
+    "A5100371500"
+   ],
+   "inst": "Monash"
+  },
+  {
+   "name": "Tiantian Li",
+   "openalex": [
+    "A5100393751"
+   ],
+   "inst": "China CDC"
+  }
+ ],
+ "topics": [
+  {
+   "id": "T10190",
+   "name": "Air Quality and Health Impacts",
+   "zh": "空气质量与健康"
+  },
+  {
+   "id": "T11244",
+   "name": "Climate Change and Health Impacts",
+   "zh": "气候变化与健康"
+  },
+  {
+   "id": "T10692",
+   "name": "Urban Green Space and Health",
+   "zh": "城市绿地与健康"
+  },
+  {
+   "id": "T14393",
+   "name": "Health, Environment, Cognitive Aging",
+   "zh": "环境与认知老化"
+  },
+  {
+   "id": "T11109",
+   "name": "Thermoregulation and physiological responses",
+   "zh": "体温调节与生理反应"
+  },
+  {
+   "id": "T11692",
+   "name": "Noise Effects and Management",
+   "zh": "噪声与健康"
+  },
+  {
+   "id": "T11002",
+   "name": "Indoor Air Quality and Microbial Exposure",
+   "zh": "室内空气与微生物暴露"
+  },
+  {
+   "id": "T10686",
+   "name": "Effects and risks of endocrine disrupting chemicals",
+   "zh": "内分泌干扰物"
+  },
+  {
+   "id": "T10790",
+   "name": "Heavy Metal Exposure and Toxicity",
+   "zh": "重金属暴露"
+  },
+  {
+   "id": "T14374",
+   "name": "Statistical Methods in Epidemiology",
+   "zh": "流行病学统计方法"
+  }
+ ],
+ "journals": [
+  {
+   "id": "S203256638",
+   "name": "Nature Medicine"
+  },
+  {
+   "id": "S137773608",
+   "name": "Nature"
+  },
+  {
+   "id": "S3880285",
+   "name": "Science"
+  },
+  {
+   "id": "S64187185",
+   "name": "Nature Communications"
+  },
+  {
+   "id": "S49861241",
+   "name": "The Lancet"
+  },
+  {
+   "id": "S2898182138",
+   "name": "The Lancet Planetary Health"
+  },
+  {
+   "id": "S2764808104",
+   "name": "The Lancet Public Health"
+  },
+  {
+   "id": "S4210225048",
+   "name": "The Lancet Regional Health - Western Pacific"
+  },
+  {
+   "id": "S4210196034",
+   "name": "The Lancet Regional Health - Europe"
+  },
+  {
+   "id": "S4210194528",
+   "name": "The Lancet Regional Health - Americas"
+  },
+  {
+   "id": "S4210192742",
+   "name": "The Lancet Respiratory Medicine"
+  },
+  {
+   "id": "S4210176958",
+   "name": "The Lancet Global Health"
+  },
+  {
+   "id": "S4210210722",
+   "name": "The Lancet Healthy Longevity"
+  },
+  {
+   "id": "S2898347799",
+   "name": "EClinicalMedicine"
+  },
+  {
+   "id": "S62468778",
+   "name": "New England Journal of Medicine"
+  },
+  {
+   "id": "S172573765",
+   "name": "JAMA"
+  },
+  {
+   "id": "S4210217848",
+   "name": "JAMA Network Open"
+  },
+  {
+   "id": "S65364685",
+   "name": "JAMA Internal Medicine"
+  },
+  {
+   "id": "S2495708506",
+   "name": "JAMA Psychiatry"
+  },
+  {
+   "id": "S4393911389",
+   "name": "BMJ"
+  },
+  {
+   "id": "S135560524",
+   "name": "BMC Medicine"
+  },
+  {
+   "id": "S197939330",
+   "name": "PLoS Medicine"
+  },
+  {
+   "id": "S2737427234",
+   "name": "Science Advances"
+  },
+  {
+   "id": "S125754415",
+   "name": "Proceedings of the National Academy of Sciences"
+  },
+  {
+   "id": "S183584863",
+   "name": "Nature Climate Change"
+  },
+  {
+   "id": "S4210188283",
+   "name": "Nature Sustainability"
+  },
+  {
+   "id": "S5407053741",
+   "name": "Nature Health"
+  },
+  {
+   "id": "S2764866340",
+   "name": "Nature Human Behaviour"
+  },
+  {
+   "id": "S4210214063",
+   "name": "Nature Aging"
+  },
+  {
+   "id": "S4390297069",
+   "name": "Nature Cities"
+  },
+  {
+   "id": "S4210191196",
+   "name": "One Earth"
+  },
+  {
+   "id": "S4210236180",
+   "name": "The Innovation"
+  },
+  {
+   "id": "S10446503",
+   "name": "Environmental Health Perspectives"
+  },
+  {
+   "id": "S143381477",
+   "name": "Environment International"
+  },
+  {
+   "id": "S13479253",
+   "name": "Environmental Science & Technology"
+  },
+  {
+   "id": "S2764476807",
+   "name": "Environmental Science & Technology Letters"
+  },
+  {
+   "id": "S15470582",
+   "name": "Epidemiology"
+  },
+  {
+   "id": "S170967050",
+   "name": "American Journal of Epidemiology"
+  },
+  {
+   "id": "S13389975",
+   "name": "International Journal of Epidemiology"
+  },
+  {
+   "id": "S48690275",
+   "name": "European Journal of Epidemiology"
+  },
+  {
+   "id": "S87749278",
+   "name": "Journal of Exposure Science & Environmental Epidemiology"
+  },
+  {
+   "id": "S191320764",
+   "name": "Environmental Health"
+  },
+  {
+   "id": "S173943867",
+   "name": "Environmental Research"
+  },
+  {
+   "id": "S86852077",
+   "name": "The Science of The Total Environment"
+  },
+  {
+   "id": "S201530359",
+   "name": "Environmental Pollution"
+  },
+  {
+   "id": "S2764659263",
+   "name": "Current Environmental Health Reports"
+  },
+  {
+   "id": "S181568219",
+   "name": "European Heart Journal"
+  },
+  {
+   "id": "S116251202",
+   "name": "Circulation"
+  },
+  {
+   "id": "S60865174",
+   "name": "Journal of the American College of Cardiology"
+  },
+  {
+   "id": "S4210207896",
+   "name": "European Respiratory Journal"
+  },
+  {
+   "id": "S93356601",
+   "name": "American Journal of Respiratory and Critical Care Medicine"
+  },
+  {
+   "id": "S106546978",
+   "name": "Thorax"
+  },
+  {
+   "id": "S4220651295",
+   "name": "Eco-Environment & Health"
+  },
+  {
+   "id": "S4210221880",
+   "name": "Communications Earth & Environment"
+  },
+  {
+   "id": "S4210236793",
+   "name": "Environmental Epidemiology"
+  },
+  {
+   "id": "S4210174605",
+   "name": "GeoHealth"
+  },
+  {
+   "id": "S159252376",
+   "name": "Occupational and Environmental Medicine"
+  },
+  {
+   "id": "S49878492",
+   "name": "Diabetes Care"
+  },
+  {
+   "id": "S67880631",
+   "name": "Hypertension"
+  },
+  {
+   "id": "S62532593",
+   "name": "Stroke"
+  },
+  {
+   "id": "S5407047664",
+   "name": "npj Clean Air"
+  },
+  {
+   "id": "S4387289850",
+   "name": "Environment & Health"
+  },
+  {
+   "id": "S2764782578",
+   "name": "Earth's Future"
+  },
+  {
+   "id": "S2764928273",
+   "name": "BMJ Global Health"
+  }
+ ],
+ "epi_only_topics": [
+  "T10686",
+  "T10790",
+  "T11002"
+ ]
+}

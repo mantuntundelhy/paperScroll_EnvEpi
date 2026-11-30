@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 
 import numpy as np
 
@@ -98,7 +99,8 @@ class Index:
             ids.append(r["id"])
             vecs.append(np.frombuffer(r["emb"], dtype=np.float32))
             try:
-                pub.append(datetime.fromisoformat(r["published"].replace("Z", "+00:00")).timestamp())
+                ts = datetime.fromisoformat(r["published"].replace("Z", "+00:00")).timestamp()
+                pub.append(min(ts, time.time()))   # journal issue dates can lie a few days in the future
             except Exception:
                 pub.append(0.0)
             cites.append(r["citations"] or 0)

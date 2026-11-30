@@ -200,7 +200,7 @@ def put_config(c: ConfigIn):
             raise HTTPException(400, f"invalid categories: {bad}")
         cfg["categories"] = list(dict.fromkeys(cats))
     if c.window_days is not None:
-        cfg["window_days"] = max(7, min(730, c.window_days))
+        cfg["window_days"] = max(30, min(1825, c.window_days))
     if c.s2_api_key is not None:
         cfg["s2_api_key"] = c.s2_api_key.strip()
     if c.openalex_api_key is not None:
@@ -215,6 +215,50 @@ def put_config(c: ConfigIn):
     config.save(cfg)
     jobs.trigger()
     return status()
+
+
+@app.get("/api/sources")
+def get_sources():
+    from . import envepi
+    return envepi.sources()
+
+
+class AuthorIn(BaseModel):
+    name: str
+    ids: list[str] | None = None   # OpenAlex author ids; without them, return candidates to choose from
+
+
+@app.post("/api/sources/author")
+def add_author(a: AuthorIn):
+    from . import envepi
+    if not a.ids:
+        try:
+            return {"candidates": envepi.search_authors(a.name.strip())}
+        except Exception as ex:
+            raise HTTPException(502, f"OpenAlex 查询失败：{ex}")
+    ids = [i.strip() for i in a.ids if re.fullmatch(r"A\d{5,12}", i.strip())]
+    if not ids:
+        raise HTTPException(400, "invalid OpenAlex author id")
+    s = envepi.sources()
+    for au in s["authors"]:
+        if au["name"].lower() == a.name.strip().lower():
+            au["openalex"] = list(dict.fromkeys(au["openalex"] + ids))
+            break
+    else:
+        s["authors"].append({"name": a.name.strip(), "openalex": ids})
+    envepi.save_sources(s)
+    jobs.trigger()
+    return s
+
+
+@app.delete("/api/sources/author")
+def remove_author(name: str):
+    from . import envepi
+    s = envepi.sources()
+    s["authors"] = [au for au in s["authors"] if au["name"] != name]
+    envepi.save_sources(s)
+    jobs.trigger()
+    return s
 
 
 @app.post("/api/sync")
@@ -405,13 +449,13 @@ def _bibtex(c: dict) -> str:
     first_word = re.sub(r"[^A-Za-z]", "", (c["title"].split() or ["x"])[0]).lower()
     key = re.sub(r"[^A-Za-z0-9]", "", f"{last}{year}{first_word}")
     esc = lambda s: (s or "").replace("{", "\\{").replace("}", "\\}")
-    lines = [f"@misc{{{key},", f"  title = {{{esc(c['title'])}}},", f"  author = {{{' and '.join(c['authors'])}}},",
-             f"  year = {{{year}}},", f"  eprint = {{{c['id']}}},", "  archivePrefix = {arXiv},",
-             f"  primaryClass = {{{c['primary']}}},", f"  url = {{{c['arxiv_url']}}},"]
+    lines = [f"@article{{{key},", f"  title = {{{esc(c['title'])}}},", f"  author = {{{' and '.join(c['authors'])}}},",
+             f"  journal = {{{esc(c.get('journal') or c.get('venue'))}}},", f"  year = {{{year}}},"]
     if c.get("doi"):
         lines.append(f"  doi = {{{c['doi']}}},")
-    if c.get("venue"):
-        lines.append(f"  note = {{{esc(c['venue'])}}},")
+    if c.get("pmid"):
+        lines.append(f"  pmid = {{{c['pmid']}}},")
+    lines.append(f"  url = {{{c.get('url') or c['arxiv_url']}}},")
     return "\n".join(lines) + "\n}\n"
 
 
@@ -424,16 +468,17 @@ def export(kind: str = "all", fmt: str = "bibtex"):
     elif fmt == "csv":
         buf = io.StringIO()
         w = csv.writer(buf)
-        w.writerow(["arxiv_id", "title", "authors", "published", "venue", "citations", "liked", "saved", "note", "url"])
+        w.writerow(["openalex_id", "doi", "pmid", "title", "authors", "published", "journal", "citations", "liked", "saved",
+                    "note", "url"])
         for c in cards:
-            w.writerow([c["id"], c["title"], "; ".join(c["authors"]), c["published"], c["venue"], c["citations"],
-                        int(c["liked"]), int(c["saved"]), c["note"], c["arxiv_url"]])
+            w.writerow([c["id"], c.get("doi"), c.get("pmid"), c["title"], "; ".join(c["authors"]), c["published"],
+                        c["venue"], c["citations"], int(c["liked"]), int(c["saved"]), c["note"], c.get("url") or c["arxiv_url"]])
         body, mt, ext = "﻿" + buf.getvalue(), "text/csv", "csv"
     elif fmt == "md":
         parts = [f"# PaperScroll 导出 {stamp}\n"]
         for c in cards:
             flags = " ".join(x for x, y in (("❤", c["liked"]), ("★", c["saved"])) if y)
-            parts.append(f"## {c['title']} {flags}\n\n- arXiv: [{c['id']}]({c['arxiv_url']}) · {c['published']}"
+            parts.append(f"## {c['title']} {flags}\n\n- DOI: [{c.get('doi') or c['id']}]({c.get('url') or c['arxiv_url']}) · {c['published']}"
                          + (f" · {c['venue']}" if c["venue"] else "")
                          + f"\n- Authors: {', '.join(c['authors'][:8])}{' et al.' if c['n_authors'] > 8 else ''}\n"
                          + (f"- 笔记: {c['note']}\n" if c["note"] else "")

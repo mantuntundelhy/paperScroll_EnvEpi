@@ -72,10 +72,10 @@
       <section>
         <h2>我的课题</h2>
         <label for="s-topic">用一句话描述你关心的方向。英文效果最好。</label>
-        <textarea id="s-topic" rows="3" placeholder="bimanual robot manipulation with diffusion policies and VLA models"></textarea>
+        <textarea id="s-topic" rows="3" placeholder="heat-related mortality, air pollution and cardiovascular disease, climate change and health"></textarea>
         <label for="s-keywords">子方向关键词（可选，逗号分隔）</label>
-        <input id="s-keywords" placeholder="diffusion policy, VLA, dexterous hand">
-        <label>按你的类目推荐（点一下加入课题）</label>
+        <input id="s-keywords" placeholder="PM2.5, heatwave, DLNM, wildfire smoke">
+        <label>环境流行病学方向（点一下加入课题）</label>
         <div id="s-topic-sugg" class="ob-examples"></div>
         <div id="prefs" class="prefs"></div>
         <button id="s-save-profile" class="btn">保存并换一批</button>
@@ -106,18 +106,17 @@
       <section>
         <h2>论文库</h2>
         <div id="s-status" class="status-box">…</div>
-        <label>同步这些 arXiv 类目（点 × 删除）</label>
-        <div id="s-cats" class="chips"></div>
-        <button id="s-cat-pick" class="btn ghost small">＋ 添加类目（按领域浏览）</button>
-        <div class="row"><span>保留最近</span><select id="s-window"><option>30</option><option>60</option><option>90</option><option>180</option><option>365</option></select><span>天</span></div>
+        <label>论文来源：① 下面这些<b>关注作者</b>的全部期刊论文；② 环境健康主题（空气污染、气候与健康、绿地、噪声等）发表在 <span id="s-njournals">60 余种</span>高质量期刊上的论文。数据来自 OpenAlex，摘要来自 Europe PMC / PubMed。</label>
+        <label>关注作者（点 × 取消关注）</label>
+        <div id="s-authors" class="chips"></div>
+        <div class="author-add"><input id="s-author-q" placeholder="英文名，例如 Michelle L Bell" autocomplete="off"><button id="s-author-find" class="btn ghost small">查找并关注</button></div>
+        <div id="s-author-cands" class="author-cands"></div>
+        <div class="row"><span>保留最近</span><select id="s-window"><option>180</option><option>365</option><option>730</option><option>1095</option><option>1825</option></select><span>天</span></div>
         <label for="s-oakey">OpenAlex API key（可选，免费，留空不修改）</label>
-        <input id="s-oakey" type="password" placeholder="openalex.org/settings/api 免费申请，补全更快">
+        <input id="s-oakey" type="password" placeholder="openalex.org/settings/api 免费申请；论文采集和引用数都靠它">
         <div class="key-state" id="k-openalex"></div>
         <div class="status-box" id="s-oa-usage">…</div>
         <button id="s-oa-check" class="btn ghost small">检查 OpenAlex key 和额度</button>
-        <label for="s-s2key">Semantic Scholar API key（可选，留空不修改）</label>
-        <input id="s-s2key" type="password" placeholder="有 key 才有 TL;DR">
-        <div class="key-state" id="k-s2"></div>
         <div class="btn-row">
           <button id="s-save-lib" class="btn">保存</button>
           <button id="s-sync" class="btn ghost">立即同步</button>
@@ -137,7 +136,7 @@
         <div class="btn-row"><button id="s-check-update" class="btn ghost">检查更新</button><button id="s-do-update" class="btn hidden">立即更新</button></div>
         <label>更新只替换程序：论文库、喜欢、收藏、笔记和设置都保留，不会重建，装好后自动重新打开。</label>
       </section>
-      <p class="colophon">PaperScroll · 数据来自 arXiv、arXiv HTML、OpenAlex 与 Semantic Scholar<br>会议级别：CCF 推荐目录、CORE 排名<br>卡片只转述原文，以原文为准</p>
+      <p class="colophon">PaperScroll · 环境流行病学版<br>数据来自 OpenAlex、Europe PMC / PubMed 与 PubMed Central<br>卡片只转述原文摘要，以原文为准</p>
     </div>
   </main>
 
@@ -161,12 +160,12 @@
     <div class="onboard-box">
       <div class="kicker">PaperScroll · 创刊号</div>
       <h1 class="ob-title">Read the frontier,<br><em>one swipe</em> at a time.</h1>
-      <p class="ob-sub">像刷短视频一样刷 arXiv。两步就好：选你的领域，再用一句英文写你在研究什么。</p>
-      <div class="ob-step"><b>1</b>你的领域<span>可多选。决定从 arXiv 同步哪些类目，之后可在设置里细调</span></div>
+      <p class="ob-sub">像刷短视频一样刷环境流行病学的期刊论文：Gasparrini、Guo、Kan、Lin 等关注作者的新作，以及领域顶刊上的环境健康研究。</p>
+      <div class="ob-step"><b>1</b>你关心的方向<span>可多选，用来生成下面的建议；关注的作者可以在设置里增删</span></div>
       <div class="ob-fields" id="ob-fields"></div>
       <p class="hint ob-note hidden" id="ob-note"></p>
-      <div class="ob-step"><b>2</b>你在研究什么<span>点下面的建议就行，也可以自己写一句英文；留空则按所选类目推荐。刷的过程中会按你的喜好继续调整</span></div>
-      <textarea id="o-topic" rows="4" placeholder="robot manipulation, especially VLA models and diffusion policies for bimanual tasks"></textarea>
+      <div class="ob-step"><b>2</b>你在研究什么<span>点下面的建议就行，也可以自己写一句英文；留空则按所选方向推荐。刷的过程中会按你的喜好继续调整</span></div>
+      <textarea id="o-topic" rows="4" placeholder="health effects of heat and air pollution, distributed lag non-linear models, climate change and health"></textarea>
       <div class="ob-examples" id="ob-examples"></div>
       <input id="o-keywords" placeholder="子方向关键词（可选）">
       <div id="o-prefs" class="prefs"></div>

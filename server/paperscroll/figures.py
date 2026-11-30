@@ -1,5 +1,5 @@
-"""Key figure + affiliations from arXiv's official HTML version, and a resized local image cache.
-Papers without a usable figure (no HTML version, or only SVG) get the first page of their PDF as the picture."""
+"""Key figure from the open-access PMC version of a journal paper, and a resized local image cache.
+Papers without a PMC figure get the first page of their open-access PDF, if the publisher serves one."""
 from __future__ import annotations
 
 import asyncio
@@ -94,20 +94,41 @@ def parse_html(html: str, base: str) -> tuple[str | None, list[str]]:
     return url, affs[:6]
 
 
+_PMC_IMG = re.compile(r'<img[^>]+class="graphic"[^>]*src="([^"]+)"', re.I)
+
+
+def _pmc_figure(page: str) -> str | None:
+    """First figure image of a PMC article page (figures sit in <figure> blocks; skip logos and icons)."""
+    for m in re.finditer(r"<figure\b.*?</figure>", page, flags=re.S | re.I):
+        g = _PMC_IMG.search(m.group(0))
+        if g:
+            return g.group(1)
+    g = _PMC_IMG.search(page)
+    return g.group(1) if g else None
+
+
 async def fetch_one(client: httpx.AsyncClient, pid: str) -> None:
-    state, fig, affs = 3, None, []
-    try:
-        r = await client.get(f"https://arxiv.org/html/{pid}", timeout=12)
-        if r.status_code == 200 and "ltx_document" in r.text[:200000]:
-            fig, affs = parse_html(r.text, str(r.url))
-            state = 1 if fig else 2
-        elif r.status_code in (404, 200):
-            state = 2
-    except Exception as ex:
-        log.info("html fetch failed %s: %r", pid, ex)
+    """Journal papers: the first figure of the open-access PMC version. Without a PMC version the image endpoint
+    falls back to the first page of an open-access PDF (state 2)."""
+    con = db.connect()
+    row = con.execute("SELECT pmcid FROM papers WHERE id=?", (pid,)).fetchone()
+    con.close()
+    state, fig = 2, None
+    pmcid = (row["pmcid"] if row else "") or ""
+    if pmcid:
+        state = 3
+        try:
+            r = await client.get(f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/", timeout=15)
+            if r.status_code == 200:
+                src = _pmc_figure(r.text)
+                fig = urljoin(str(r.url), src) if src else None
+                state = 1 if fig else 2
+            elif r.status_code in (403, 404, 410):
+                state = 2
+        except Exception as ex:
+            log.info("PMC fetch failed %s: %r", pid, ex)
     with db.writer() as w:
-        w.execute("UPDATE papers SET fig_state=?, fig_url=?, affiliations=? WHERE id=?",
-                  (state, fig, json.dumps(affs, ensure_ascii=False) if affs else None, pid))
+        w.execute("UPDATE papers SET fig_state=?, fig_url=? WHERE id=?", (state, fig, pid))
 
 
 async def ensure(pids: list[str]) -> None:
@@ -198,15 +219,21 @@ def _render_isolated(data: bytes) -> bytes | None:
 
 
 async def _pdf_cover(pid: str) -> bytes | None:
-    """JPEG of the PDF's first page; b"" when there will never be one (no PDF, not a PDF, too large, unrenderable),
-    None when it may work later (network)."""
+    """JPEG of the open-access PDF's first page; b"" when there will never be one (no open PDF, publisher blocks
+    it, not a PDF, too large, unrenderable), None when it may work later (network)."""
+    con = db.connect()
+    row = con.execute("SELECT oa_pdf FROM papers WHERE id=?", (pid,)).fetchone()
+    con.close()
+    url = (row["oa_pdf"] if row else "") or ""
+    if not url:
+        return b""
     async with httpx.AsyncClient(headers={"User-Agent": UA}, follow_redirects=True) as client:
         try:
-            r = await client.get(f"https://arxiv.org/pdf/{pid}", timeout=45)
+            r = await client.get(url, timeout=45)
         except Exception as ex:
             log.info("pdf fetch failed %s: %r", pid, ex)
             return None
-    if r.status_code in (403, 404, 410):
+    if r.status_code in (401, 403, 404, 410, 418):
         return b""
     if r.status_code != 200:
         return None

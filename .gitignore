@@ -37,3 +37,6 @@
 /promo/*.log
 /promo/lookup.py
 /promo/find_papers.py
+
+# local runtime
+.uv/

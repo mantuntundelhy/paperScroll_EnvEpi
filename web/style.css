@@ -585,3 +585,13 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 @media (max-width: 600px) {
   .g-row, .tldr, .rest, .sheet .abs { text-align: left; text-justify: auto; }
 }
+
+/* environmental-epidemiology edition: followed authors */
+.fol { color: var(--red); font-weight: 600; }
+.why i + i { margin-left: 0; }
+.author-add { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.author-add input { flex: 1; min-width: 0; }
+.author-cands { margin-top: 8px; }
+.author-cands .cand { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 14px; color: var(--ink-2); }
+.author-cands .cand input { margin-top: 4px; flex: none; width: auto; }
+.author-cands small { color: var(--muted); }

@@ -17,11 +17,11 @@ CONFIG_PATH = DATA / "config.json"
 
 EMBED_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
-DEFAULT_CATEGORIES = ["cs.AI", "cs.LG", "cs.CV", "cs.CL", "cs.RO", "cs.IR", "cs.SD", "eess.AS", "eess.IV"]
+DEFAULT_CATEGORIES = ["envepi"]   # environmental epidemiology from OpenAlex + Europe PMC (see envepi.py)
 
 DEFAULTS = {
     "categories": DEFAULT_CATEGORIES,
-    "window_days": 90,
+    "window_days": 730,     # journals publish more slowly than arXiv: keep two years
     "s2_api_key": "",
     "openalex_api_key": "",
     "deepl_api_key": "",
@@ -31,6 +31,7 @@ DEFAULTS = {
     "auto_tailscale": False,  # desktop app: forward port 8766 over Tailscale automatically when Tailscale is signed in
     "port": 8765,
     "recommender": "v2",     # "v1" = the original Rocchio ranking
+    "source": "envepi",      # papers: environmental epidemiology journals (OpenAlex + Europe PMC), not arXiv
 }
 
 _lock = threading.Lock()
@@ -41,9 +42,13 @@ def load() -> dict:
     cfg = dict(DEFAULTS)
     if CONFIG_PATH.exists():
         try:
-            cfg.update(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
+            raw = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            cfg.update(raw)
         except Exception:
-            pass
+            raw = {"source": "envepi"}
+        if raw.get("source") != "envepi":   # a config from the arXiv version: switch it to the journal source
+            cfg.update(source="envepi", categories=DEFAULT_CATEGORIES, window_days=DEFAULTS["window_days"])
+            save(cfg)
     else:
         save(cfg)
     return cfg

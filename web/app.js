@@ -151,6 +151,7 @@
   function whyHTML(c) {
     if (c.explore) return `<span class="w-ex">邻近领域</span>换换口味，离你常看的方向不远`;
     const w = c.why || {}, bits = [];
+    if ((c.followed || []).length) bits.push(`关注作者 ${c.followed.map((n) => `<i>${esc(n)}</i>`).join("、")}`);
     if (w.reason === "interest" && w.label) bits.push(`你常看 <i>${esc(w.label)}</i>`);
     else if (w.reason === "session") bits.push(w.label ? `接着刚才的 <i>${esc(w.label)}</i>` : "接着你刚才在看的");
     else if (w.reason === "author" && w.label) bits.push(`你喜欢过 <i>${esc(w.label)}</i> 的论文`);
@@ -177,11 +178,14 @@
   function cardHTML(c, idx) {
     const d = reading.density;
     const g = c.glance || {};
+    const fol = new Set(c.followed_names || []);
+    const nm = (n) => (fol.has(n) ? `<b class="fol">${esc(n)}</b>` : esc(n));
+    const mid = (c.followed_names || []).filter((n) => n !== c.first_author && n !== c.last_author);   // followed, not first/last
     const authors = d === "full" && c.authors.length > 2   // 详读: every author
-      ? c.authors.map(esc).join(", ") + (c.n_authors > c.authors.length ? ` <i>等 ${c.n_authors} 人</i>` : "")
+      ? c.authors.map(nm).join(", ") + (c.n_authors > c.authors.length ? ` <i>等 ${c.n_authors} 人</i>` : "")
       : c.n_authors > 2
-      ? `${esc(c.first_author)} <i>…</i> ${esc(c.last_author)} <i>· ${c.n_authors} 人</i>`
-      : c.authors.map(esc).join(" <i>&amp;</i> ");
+      ? `${nm(c.first_author)} <i>…</i> ${mid.length ? mid.map(nm).join(", ") + " <i>…</i> " : ""}${nm(c.last_author)} <i>· ${c.n_authors} 人</i>`
+      : c.authors.map(nm).join(" <i>&amp;</i> ");
     const venue = c.venue || (c.accepted ? "Accepted" : "");
     const tier = tierText(c);
     const seal = venue ? `<div class="seal${c.fig ? "" : " inline"}">${esc(venue)}${tier ? `<small>${tier}</small>` : ""}</div>` : "";
@@ -606,7 +610,9 @@
     } else if (kind === "share") {
       engage(c, "share"); share(c);
     } else if (kind === "pdf") {
-      engage(c, "link"); openUrl(c.pdf_url);
+      engage(c, "link");
+      if (c.has_pdf === false) toast("这篇没有开放获取 PDF，打开期刊页面");
+      openUrl(c.pdf_url);
     } else if (kind === "detail") {
       engage(c, "read"); openDetail(c);
     } else if (kind === "translate") {
@@ -791,15 +797,15 @@
       ${Object.keys(roles).length ? `<div class="legend"><span class="lg-p">问题</span><span class="lg-m">方法</span><span class="lg-r">结果</span><em>原文摘要，按句子作用着色</em></div>` : ""}
       <p class="abs" lang="en">${sents.map((t, i) => `<span class="${tag[i] ? "s-" + tag[i] : ""}">${hi(t)}</span>`).join(" ")}</p>
       ${facts ? `<div class="facts">${facts}</div>` : ""}
-      <p class="authors-all">${c.authors.map(esc).join(", ")}</p>
+      <p class="authors-all">${c.authors.map((n) => ((c.followed_names || []).includes(n) ? `<b class="fol">${esc(n)}</b>` : esc(n))).join(", ")}</p>
       ${c.affiliations.length ? `<p class="meta-line">${c.affiliations.map(esc).join(" · ")}</p>` : ""}
-      ${c.comment ? `<p class="meta-line">COMMENT · ${esc(c.comment)}</p>` : ""}
-      <p class="meta-line">arXiv:${esc(c.id)} · ${esc(c.categories.join(" "))}</p>
+      <p class="meta-line">${esc(c.journal || c.venue || "")}${c.doi ? " · doi:" + esc(c.doi) : ""}${c.pmid ? " · PMID " + esc(c.pmid) : ""}${c.topic ? " · " + esc(c.topic) : ""}</p>
       <div class="links">
-        <button class="primary" data-u="${esc(c.pdf_url)}">PDF</button>
-        <button data-u="${esc(c.html_url)}">HTML 全文</button>
-        <button data-u="${esc(c.arxiv_url)}">arXiv 页面</button>
-        ${c.doi ? `<button data-u="https://doi.org/${esc(c.doi)}">DOI</button>` : ""}
+        <button class="primary" data-u="${esc(c.url || c.arxiv_url)}">期刊页面</button>
+        ${c.pmc_url ? `<button data-u="${esc(c.pmc_url)}">PMC 全文（免费）</button>` : ""}
+        ${c.has_pdf ? `<button data-u="${esc(c.pdf_url)}">PDF</button>` : ""}
+        ${c.pubmed_url ? `<button data-u="${esc(c.pubmed_url)}">PubMed</button>` : ""}
+        <button data-u="${esc(c.openalex_url || "https://openalex.org/" + c.id)}">OpenAlex</button>
       </div>`);
     $$("#sheet-content [data-u]").forEach((b) => b.addEventListener("click", () => openUrl(b.dataset.u)));
     $("#sheet-content .sheet-fig")?.addEventListener("click", (e) => openViewer(e.currentTarget.dataset.zoom));
@@ -833,9 +839,10 @@
 
   async function share(c) {
     try {
-      if (plug("Share")) return await plug("Share").share({ title: c.title, text: c.title, url: c.arxiv_url, dialogTitle: "分享论文" });
-      if (navigator.share) return await navigator.share({ title: c.title, url: c.arxiv_url });
-      copyText(`${c.title}\n${c.arxiv_url}`);
+      const u = c.url || c.arxiv_url;
+      if (plug("Share")) return await plug("Share").share({ title: c.title, text: c.title, url: u, dialogTitle: "分享论文" });
+      if (navigator.share) return await navigator.share({ title: c.title, url: u });
+      copyText(`${c.title}\n${c.journal ? c.journal + " · " : ""}${u}`);
     } catch { /* user cancelled */ }
   }
   // clipboard API needs HTTPS; over plain http (Tailscale IP) fall back to the old selection-copy
@@ -880,7 +887,7 @@
     list.innerHTML = cards.map((c, i) => `
       <div class="lib-item" data-i="${i}">
         <div class="t"><span class="marks">${c.liked ? "♥" : ""}${c.saved ? "❘" : ""}</span>${esc(c.title)}</div>
-        <div class="s">${esc(c.first_author)}${c.n_authors > 1 ? " et al." : ""} · ${esc(c.published)}${c.venue ? " · " + esc(c.venue) : ""} · ${esc(c.id)}</div>
+        <div class="s">${esc(c.first_author)}${c.n_authors > 1 ? " et al." : ""} · ${esc(c.published)}${c.venue ? " · " + esc(c.venue) : ""}${c.doi ? " · " + esc(c.doi) : ""}</div>
         ${c.note ? `<div class="n">${esc(c.note)}</div>` : ""}
       </div>`).join("");
     $$(".lib-item", list).forEach((el) => el.addEventListener("click", () => {
@@ -923,13 +930,12 @@
   });
 
   // ---------------------------------------------------------------- settings
-  let cats = [], catsLoaded = false;
   async function loadSettings() {
     try {
       const [p, s] = await Promise.all([api("/api/profile"), api("/api/status")]);
       $("#s-topic").value = p.topic; $("#s-keywords").value = p.keywords;
       renderPrefs($("#prefs"), p.prefs);
-      cats = s.categories.slice(); catsLoaded = true; renderCats();
+      renderTopicSugg(); loadSources();
       $("#s-window").value = String(s.window_days);
       renderStatus(s);
       renderAbout();
@@ -971,13 +977,13 @@
   function renderStatus(s) {
     renderKeys(s);
     const j = s.job || {};
-    const st = j.state === "running" ? "同步中 · " + esc(j.step) + " " + esc(j.ingest || "") + " " + esc(j.step === "embedding" ? j.embed : j.step === "Semantic Scholar" ? j.s2 : j.step === "OpenAlex" ? j.openalex : "")
+    const st = j.state === "running" ? "同步中 · " + esc(j.step) + " " + esc(j.step === "embedding" ? j.embed : j.step === "Europe PMC" ? j.epmc : /引用/.test(j.step) ? j.openalex : j.ingest || "")
       : j.state === "error" ? "出错 " + esc(j.last_error) : "空闲";
     $("#s-status").innerHTML = `论文 ${s.papers.toLocaleString()} 篇 · 索引 ${s.indexed.toLocaleString()}<br>
-      引用/出处补全：OpenAlex ${(s.oa_enriched || 0).toLocaleString()} · S2 ${s.s2_enriched.toLocaleString()}${j.openalex ? `<br>OpenAlex：${esc(j.openalex)}` : ""}<br>
+      ${j.epmc ? `摘要（Europe PMC）：${esc(j.epmc)}<br>` : ""}${j.openalex ? `引用数（OpenAlex）：${esc(j.openalex)}<br>` : ""}
       最新 ${esc((s.newest || "—").slice(0, 10))} · 上次同步 ${esc(j.last_sync || "—")}<br>
       每天 ${esc(s.sync_times.join(" / "))} 自动更新 · 状态 ${st}
-      ${s.has_openalex_key ? "" : "<br>未设 OpenAlex key：用共享免费额度，每天补约 2 万篇"}`;
+      ${s.has_openalex_key ? "" : "<br><b>未设 OpenAlex key</b>：共享免费额度很小，可能拉不全论文"}`;
   }
   // 手机连接: a QR code that pairs a phone with this computer (only shown in a desktop browser)
   function renderConnect(c) {
@@ -1116,97 +1122,66 @@
       refreshFeed(true);
     } catch (e) { toast("重置失败：" + e.message); }
   });
-  const CAT_EN = Object.fromEntries((window.ARXIV_CATS || []).flatMap((g) => g.items.map(([k, en]) => [k, en])));
-  // a topic written from the categories alone (when the user leaves it empty)
-  const topicFromCats = (cs) => [...new Set(cs.map((k) => CAT_EN[k]).filter(Boolean))].slice(0, 6).join("; ");
-  // suggested topics for these categories: examples of the fields that overlap them most
-  function topicSuggestions(cs) {
-    const set = new Set(cs);
-    return (window.ARXIV_FIELDS || []).map((f) => [f, f.cats.filter((k) => set.has(k)).length / f.cats.length])
-      .filter(([, o]) => o > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).flatMap(([f]) => f.ex);
-  }
+  const FIELDS_EP = window.ENVEPI_FIELDS || [];
+  // a topic written from the chosen directions alone (when the user leaves it empty)
+  const topicFromFields = (idx) => [...new Set(idx.flatMap((i) => FIELDS_EP[i].ex.slice(0, 2)))].slice(0, 6).join("; ");
   function renderTopicSugg() {
     const host = $("#s-topic-sugg"); if (!host) return;
-    const ex = [...new Set(topicSuggestions(cats))].slice(0, 12);
-    host.innerHTML = ex.map((x) => `<button>${esc(x)}</button>`).join("") + `<button class="auto">按类目自动生成</button>`;
+    host.innerHTML = FIELDS_EP.flatMap((f) => f.ex.slice(0, 2)).map((x) => `<button>${esc(x)}</button>`).join("");
   }
   $("#s-topic-sugg").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     const t = $("#s-topic");
-    if (b.classList.contains("auto")) t.value = topicFromCats(cats);
-    else t.value = t.value.trim() ? t.value.trim() + "; " + b.textContent : b.textContent;
+    t.value = t.value.trim() ? t.value.trim() + "; " + b.textContent : b.textContent;
   });
-  const CAT_NAMES = Object.fromEntries((window.ARXIV_CATS || []).flatMap((g) => g.items.map(([k, , zh]) => [k, zh])));
-  function renderCats() {
-    renderTopicSugg();
-    $("#s-cats").innerHTML = cats.map((c, i) => `<span class="chip"><b>${esc(c)}</b>${CAT_NAMES[c] ? `<span class="cn">${esc(CAT_NAMES[c])}</span>` : ""}<button data-i="${i}" aria-label="删除 ${esc(c)}">×</button></span>`).join("");
+  // followed authors (OpenAlex author profiles); every journal paper of theirs is fetched
+  let srcs = null;
+  async function loadSources() {
+    try { srcs = await api("/api/sources"); renderAuthors(); } catch { $("#s-authors").textContent = "—"; }
   }
-  // all arXiv categories by field, searchable in Chinese, English or by code
-  function openCatPicker() {
-    if (!catsLoaded) { toast("正在读取设置，稍等"); return; }
-    const FIELDS = window.ARXIV_FIELDS || [];
-    openSheet(`<h3>选择 arXiv 类目</h3>
-      <p class="hint">勾选想看的类目，点「完成」后再点论文库里的「保存」开始同步。类目越多，同步越慢、占用空间越大。</p>
-      <div class="cp-label">按研究方向一键添加</div>
-      <div class="ob-fields cp-fields">${FIELDS.map((f, i) => `<button data-f="${i}">${esc(f.name)}</button>`).join("")}</div>
-      <div class="cp-label">或者逐个挑选</div>
-      <div class="cp-jump">${(window.ARXIV_CATS || []).map((g, i) => `<button data-g="${i}">${esc(g.zh)}</button>`).join("")}</div>
-      <input id="cp-q" placeholder="搜索：机器人 / robotics / cs.RO" autocomplete="off">
-      <div id="cp-list" class="cat-picker"></div>
-      <div class="cp-done"><span id="cp-n" class="muted"></span><button class="btn ghost small" id="cp-clear">全部清空</button><button class="btn" id="cp-ok">完成</button></div>`);
-    const list = $("#cp-list");
-    const draw = () => {
-      const q = $("#cp-q").value.trim().toLowerCase();
-      list.innerHTML = (window.ARXIV_CATS || []).map((g, gi) => {
-        const items = g.items.filter(([k, en, zh]) => !q || k.toLowerCase().includes(q) || en.toLowerCase().includes(q) || zh.includes(q));
-        return items.length ? `<section id="cp-g${gi}"><h4>${esc(g.zh)}<span>${esc(g.en)}</span><em class="cp-bulk"><button data-all="${gi}">全选</button><button data-none="${gi}">清空</button></em></h4>${items.map(([k, en, zh]) =>
-          `<label class="cp-item"><input type="checkbox" value="${esc(k)}" ${cats.includes(k) ? "checked" : ""}><code>${esc(k)}</code><span class="zh">${esc(zh)}</span><span class="en">${esc(en)}</span></label>`).join("")}</section>` : "";
-      }).join("") || `<p class="empty">没有匹配的类目</p>`;
-      $("#cp-n").textContent = `已选 ${cats.length} 个`;
-    };
-    draw();
-    $("#cp-q").addEventListener("input", draw);
-    $(".cp-jump").addEventListener("click", (e) => {
-      const b = e.target.closest("button"); if (!b) return;
-      if ($("#cp-q").value) { $("#cp-q").value = ""; draw(); }
-      $("#cp-g" + b.dataset.g)?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
-    });
-    $(".cp-fields").addEventListener("click", (e) => {
-      const b = e.target.closest("button"); if (!b) return;
-      const f = FIELDS[+b.dataset.f]; let added = 0;
-      for (const k of f.cats) if (!cats.includes(k)) { cats.push(k); added++; }
-      draw(); renderCats();
-      toast(added ? `已加入 ${f.name} 的 ${added} 个类目${f.sparse ? "（这个领域不少论文不在 arXiv 上）" : ""}` : `${f.name} 的类目都已选上`);
-    });
-    list.addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-all], button[data-none]"); if (!b) return;
-      e.preventDefault();
-      const codes = [...$$(`#cp-g${b.dataset.all ?? b.dataset.none} input[type=checkbox]`, list)].map((x) => x.value);
-      if (b.dataset.all !== undefined) codes.forEach((k) => { if (!cats.includes(k)) cats.push(k); });
-      else cats = cats.filter((k) => !codes.includes(k));
-      draw(); renderCats();
-    });
-    $("#cp-clear").addEventListener("click", () => { cats = []; draw(); renderCats(); });
-    list.addEventListener("change", (e) => {
-      const k = e.target.value; if (!k) return;
-      if (e.target.checked) { if (!cats.includes(k)) cats.push(k); } else cats = cats.filter((x) => x !== k);
-      $("#cp-n").textContent = `已选 ${cats.length} 个`; renderCats();
-    });
-    $("#cp-ok").addEventListener("click", () => { closeSheet(); renderCats(); toast("记得点「保存」开始同步"); });
+  function renderAuthors() {
+    if (!srcs) return;
+    $("#s-njournals").textContent = `${(srcs.journals || []).length} 种`;
+    $("#s-authors").innerHTML = (srcs.authors || []).map((a) => `<span class="chip"><b>${esc(a.name)}</b><span class="cn">${esc(a.inst || "")}</span><button data-n="${esc(a.name)}" aria-label="取消关注 ${esc(a.name)}">×</button></span>`).join("")
+      || `<span class="muted">还没有关注作者</span>`;
   }
-  $("#s-cat-pick").addEventListener("click", openCatPicker);
-  $("#s-cats").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { cats.splice(+b.dataset.i, 1); renderCats(); } });
+  $("#s-authors").addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (!confirm(`取消关注 ${b.dataset.n}？他/她的论文之后只在属于领域论文时出现。`)) return;
+    try { srcs = await api(`/api/sources/author?name=${encodeURIComponent(b.dataset.n)}`, { method: "DELETE" }); renderAuthors(); toast("已取消关注"); }
+    catch (err) { toast("失败：" + err.message); }
+  });
+  $("#s-author-find").addEventListener("click", async () => {
+    const q = $("#s-author-q").value.trim(); if (!q) return;
+    const box = $("#s-author-cands");
+    box.innerHTML = `<p class="muted">在 OpenAlex 里查找 ${esc(q)}…</p>`;
+    try {
+      const r = await api("/api/sources/author", { method: "POST", body: { name: q } });
+      const cs = r.candidates || [];
+      if (!cs.length) { box.innerHTML = `<p class="muted">没找到，换个写法试试（名在前、姓在后）</p>`; return; }
+      box.innerHTML = `<p class="hint">同一个人在 OpenAlex 里常有几个档案：勾选所有属于他/她的（看机构和研究主题），再点「关注」。</p>` +
+        cs.map((c, i) => `<label class="cand"><input type="checkbox" value="${esc(c.id)}" ${i === 0 ? "checked" : ""}><span><b>${esc(c.name)}</b> · ${c.works} 篇 · 被引 ${(c.cited || 0).toLocaleString()}<br><small>${esc((c.inst || []).join(" · ") || "机构未知")}${c.topics && c.topics.length ? " — " + esc(c.topics.join(", ")) : ""}</small></span></label>`).join("") +
+        `<div class="btn-row"><button class="btn small" id="cand-ok">关注</button><button class="btn ghost small" id="cand-no">取消</button></div>`;
+      $("#cand-no").onclick = () => { box.innerHTML = ""; };
+      $("#cand-ok").onclick = async () => {
+        const ids = $$("input:checked", box).map((x) => x.value);
+        if (!ids.length) { toast("至少勾选一个"); return; }
+        const name = cs.find((c) => c.id === ids[0]).name;
+        srcs = await api("/api/sources/author", { method: "POST", body: { name, ids } });
+        box.innerHTML = ""; $("#s-author-q").value = ""; renderAuthors();
+        toast(`已关注 ${name}，后台开始拉取论文`);
+      };
+    } catch (err) { box.innerHTML = `<p class="muted">查找失败：${esc(err.message)}</p>`; }
+  });
   $("#s-save-profile").addEventListener("click", async () => {
     await api("/api/profile", { method: "PUT", body: { topic: $("#s-topic").value, keywords: $("#s-keywords").value, prefs: readPrefs($("#prefs")) } });
     toast("已更新");
     refreshFeed(true); showView("feed");
   });
   $("#s-save-lib").addEventListener("click", async () => {
-    if (!cats.length) { toast("至少选一个类目"); return; }
-    const body = { categories: cats, window_days: +$("#s-window").value };
-    const key = $("#s-s2key").value.trim(); if (key) body.s2_api_key = key;
+    const body = { window_days: +$("#s-window").value };
     const oak = $("#s-oakey").value.trim(); if (oak) body.openalex_api_key = oak;
-    try { const s = await api("/api/config", { method: "PUT", body }); $("#s-s2key").value = ""; $("#s-oakey").value = ""; renderStatus(s); toast("已保存，后台开始同步"); }
+    try { const s = await api("/api/config", { method: "PUT", body }); $("#s-oakey").value = ""; renderStatus(s); toast("已保存，后台开始同步"); }
     catch (e) { toast("保存失败：" + e.message); }
   });
   $("#s-sync").addEventListener("click", async () => { const r = await api("/api/sync", { method: "POST" }); toast(r.started ? "已开始同步" : "已经在同步了"); setTimeout(loadSettings, 800); });
@@ -1264,8 +1239,8 @@
   });
 
   // ---------------------------------------------------------------- boot
-  const EXAMPLES = ["bimanual manipulation, diffusion policy", "vision-language-action models", "video generation, controllability",
-    "LLM reasoning with reinforcement learning", "sim-to-real robot learning", "3D gaussian splatting"];
+  const EXAMPLES = ["heat-related mortality and morbidity", "PM2.5 and cardiovascular disease", "wildfire smoke PM2.5 health effects",
+    "health impacts of climate change projections", "distributed lag non-linear models", "residential greenness and health"];
   async function boot() {
     applyReading();
     renderCount(false);
@@ -1274,17 +1249,13 @@
     try { profile = await api("/api/profile", { timeout: 10000 }); } catch { /* offline: fall through to cached feed */ }
     if (profile && !profile.topic) {
       renderPrefs($("#o-prefs"), profile.prefs);
-      const FIELDS = window.ARXIV_FIELDS || [];
       const picked = new Set();
       const drawExamples = () => {
-        const ex = picked.size ? [...picked].flatMap((i) => FIELDS[i].ex) : EXAMPLES;
+        const ex = picked.size ? [...picked].flatMap((i) => FIELDS_EP[i].ex) : EXAMPLES;
         $("#ob-examples").innerHTML = ex.map((x) => `<button>${esc(x)}</button>`).join("");
-        $("#o-topic").placeholder = picked.size ? `例如：${ex[0]}` : "robot manipulation, especially VLA models and diffusion policies for bimanual tasks";
-        const sparse = [...picked].filter((i) => FIELDS[i].sparse).map((i) => FIELDS[i].name);
-        $("#ob-note").textContent = sparse.length ? `${sparse.join("、")}：不少论文发表在期刊或 bioRxiv / ChemRxiv 上，不在 arXiv，这里能看到的会少一些。` : "";
-        $("#ob-note").classList.toggle("hidden", !sparse.length);
+        $("#o-topic").placeholder = `例如：${ex[0]}`;
       };
-      $("#ob-fields").innerHTML = FIELDS.map((f, i) => `<button data-i="${i}">${esc(f.name)}</button>`).join("");
+      $("#ob-fields").innerHTML = FIELDS_EP.map((f, i) => `<button data-i="${i}">${esc(f.name)}</button>`).join("");
       $("#ob-fields").onclick = (e) => {
         const b = e.target.closest("button"); if (!b) return;
         const i = +b.dataset.i;
@@ -1300,14 +1271,8 @@
       $("#onboard").classList.remove("hidden");
       $("#o-go").onclick = async () => {
         let topic = $("#o-topic").value.trim();
-        let categories = null;
-        if (picked.size) {   // the field decides which arXiv categories are synced (before the first sync starts)
-          categories = [...new Set([...picked].flatMap((i) => FIELDS[i].cats))];
-          await api("/api/config", { method: "PUT", body: { categories } });
-        }
-        if (!topic) {        // nothing written: start from the categories, the feed then learns from what you like
-          const cs = categories || (await api("/api/status")).categories;
-          topic = topicFromCats(cs);
+        if (!topic) {        // nothing written: start from the chosen directions, the feed then learns from what you like
+          topic = topicFromFields(picked.size ? [...picked] : FIELDS_EP.map((_, i) => i).slice(0, 4));
         }
         await api("/api/profile", { method: "PUT", body: { topic, keywords: $("#o-keywords").value, prefs: readPrefs($("#o-prefs")) } });
         $("#onboard").classList.add("hidden");
